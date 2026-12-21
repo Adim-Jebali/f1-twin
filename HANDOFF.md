@@ -140,3 +140,26 @@ Recommandations initiales (historique) :
 2. Fermer les applications gourmandes (navigateur) avant de lancer CARLA.
 3. Charger ensuite une carte légère, puis notre `monza.xodr` (jour 3), avec `client.load_world('Town01')` ou `generate_opendrive_world()`, plutôt que Town10HD.
 4. Si ça ne suffit pas, rester en `-nullrhi` pour le développement : la dynamique et le RL ne dépendent pas du rendu.
+
+## 7. Plantage CARLA au chargement de Monza (21/12, 16 h 30) : diagnostic
+
+Symptôme : quand CARLA n'est pas lancé depuis le terminal d'Adim, `generate_opendrive_world(monza.xodr)` le fait planter à l'étape « Saving 2048 tiles » (navmesh piétons), avec `LowLevelFatalError ... Out Of Memory, trying to allocate 540672 bytes`. Il plante parfois même dès le démarrage, sur Town10HD.
+
+Hypothèses écartées par mesure :
+- RAM ou swap : 6 Go libres et 10 Go de swap au moment du plantage.
+- Limites mémoire : aucune limite cgroup (`memory.max=max`) ni ulimit.
+- Paramètres noyau : `vm.max_map_count` relevé à 262 144 ; `vm.overcommit_memory=1`.
+- Environnement de lancement : même plantage dans un environnement vierge (`env -i`) et hors de l'application (`systemd-run --user`).
+- Option `--ros2` : plante aussi sans.
+- Géoréférence OpenDRIVE retirée, maillage allégé (vertex 6 m, sans murs) : plante toujours.
+
+Mesuré : la mémoire vidéo monte à **3,76 Go sur 4** pendant la génération, même en démarrant sur la carte vide `/Game/Carla/Maps/OpenDriveMap` en 640×360.
+
+Fait établi : à 15 h 20, avec un CARLA lancé par Adim depuis son terminal, la même carte s'est chargée et la voiture a roulé dessus.
+
+Cause non prouvée. La piste la plus probable est la saturation de la mémoire vidéo de la RTX 2050 (4 Go) pendant la génération du maillage, un cas limite qui passe ou casse selon l'état du GPU.
+
+Solutions dans l'ordre :
+1. Adim lance CARLA depuis son terminal (cela a marché), puis le pont est lancé.
+2. Fermer RViz et le navigateur pendant le chargement de la carte, puis les relancer.
+3. Mode sans rendu (`-RenderOffScreen` ou `-nullrhi`) pour les capteurs ; RViz montre la monoplace.

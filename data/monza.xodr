@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenDRIVE>
-  <header revMajor="1" revMinor="4" name="Monza" version="1.0" north="0" south="0" east="0" west="0">
-    <geoReference><![CDATA[+proj=tmerc +lat_0=45.6156 +lon_0=9.2811 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs]]></geoReference>
-  </header>
+  <header revMajor="1" revMinor="4" name="Monza" version="1.0" north="0" south="0" east="0" west="0"/>
   <road name="Monza" length="5788.7937" id="1" junction="-1">
     <link><predecessor elementType="road" elementId="1" contactPoint="end"/>
           <successor elementType="road" elementId="1" contactPoint="start"/></link>

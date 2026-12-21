@@ -1,0 +1,175 @@
+// Monte toute la scène au lancement (aucun fichier de scène à configurer) :
+// piste de Monza générée depuis StreamingAssets/monza.csv, monoplace F1 générique, caméra de poursuite,
+// abonnement ROS 2 à /odom (publié par le nœud C++ f1_dynamics, seule source de vérité de la physique).
+//
+// Repères : ROS (x avant, y gauche, z haut, main droite) -> Unity (x droite, y haut, z avant, main gauche).
+// Pour une piste plate : Unity (x, y, z) = (-y_ros, h, x_ros) et lacet Unity = -psi_ros (en degrés),
+// ce qui correspond à la conversion FLU du ROS-TCP-Connector.
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using RosMessageTypes.Nav;
+using Unity.Robotics.ROSTCPConnector;
+using UnityEngine;
+
+public class TwinBootstrap : MonoBehaviour
+{
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (FindObjectOfType<TwinBootstrap>() == null)
+            new GameObject("F1Twin").AddComponent<TwinBootstrap>();
+    }
+
+    public string odomTopic = "/odom";
+    Transform car;
+    Vector3 targetPos;
+    Quaternion targetRot = Quaternion.identity;
+    bool hasPose;
+
+    public static Vector3 RosToUnity(double x, double y, double z = 0) =>
+        new Vector3((float)-y, (float)z, (float)x);
+
+    void Start()
+    {
+        QualitySettings.vSyncCount = 1;
+        RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.62f);
+        Camera.main?.gameObject.SetActive(false);
+
+        var sun = new GameObject("Soleil").AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 1.1f;
+        sun.shadows = LightShadows.Soft;
+        sun.transform.rotation = Quaternion.Euler(50, -30, 0);
+
+        TrackBuilder.Build(Path.Combine(Application.streamingAssetsPath, "monza.csv"), transform);
+        car = F1CarBuilder.Build(transform).transform;
+        var first = TrackBuilder.FirstPose;
+        car.SetPositionAndRotation(first.Item1, first.Item2);
+
+        var cam = new GameObject("Camera poursuite").AddComponent<Camera>();
+        cam.farClipPlane = 4000f;
+        cam.fieldOfView = 60f;
+        cam.gameObject.AddComponent<ChaseCamera>().target = car;
+
+        var ros = ROSConnection.GetOrCreateInstance();  // IP/port : menu Robotics > ROS Settings (défaut 127.0.0.1:10000)
+        ros.Subscribe<OdometryMsg>(odomTopic, OnOdom);
+    }
+
+    void OnOdom(OdometryMsg m)
+    {
+        var p = m.pose.pose.position;
+        var q = m.pose.pose.orientation;
+        double psi = System.Math.Atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+        targetPos = RosToUnity(p.x, p.y);
+        targetRot = Quaternion.Euler(0f, (float)(-psi * Mathf.Rad2Deg), 0f);
+        hasPose = true;
+    }
+
+    void Update()
+    {
+        if (!hasPose || car == null) return;
+        // /odom arrive à 100 Hz : léger lissage pour un rendu fluide au taux d'affichage
+        float a = 1f - Mathf.Exp(-40f * Time.deltaTime);
+        car.position = Vector3.Lerp(car.position, targetPos, a);
+        car.rotation = Quaternion.Slerp(car.rotation, targetRot, a);
+    }
+}
+
+public static class TrackBuilder
+{
+    public static (Vector3, Quaternion) FirstPose;
+
+    public static void Build(string csvPath, Transform parent)
+    {
+        var pts = new List<Vector3>();
+        var wl = new List<float>();
+        var wr = new List<float>();
+        foreach (var line in File.ReadAllLines(csvPath))
+        {
+            if (line.Length == 0 || !char.IsDigit(line[0]) && line[0] != '-') continue;  // saute l'en-tête
+            var c = line.Split(',');
+            double x = double.Parse(c[1], CultureInfo.InvariantCulture);
+            double y = double.Parse(c[2], CultureInfo.InvariantCulture);
+            pts.Add(TwinBootstrap.RosToUnity(x, y));
+            wl.Add(float.Parse(c[3], CultureInfo.InvariantCulture));
+            wr.Add(float.Parse(c[4], CultureInfo.InvariantCulture));
+        }
+        int n = pts.Count;
+        var left = new Vector3[n];
+        var right = new Vector3[n];
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 t = (pts[(i + 1) % n] - pts[(i - 1 + n) % n]).normalized;
+            Vector3 lft = Vector3.Cross(t, Vector3.up);  // gauche (repère main gauche : avant x haut = gauche)
+            left[i] = pts[i] + lft * wl[i];
+            right[i] = pts[i] - lft * wr[i];
+        }
+        FirstPose = (pts[0], Quaternion.LookRotation(pts[1] - pts[0], Vector3.up));
+
+        Strip("Asphalte", left, right, 0.0f, new Color(0.18f, 0.18f, 0.2f), parent);
+        // vibreurs rouge et blanc d'1 m de chaque côté, herbe autour
+        Strip("Vibreur gauche", Offset(left, right, -1f), left, 0.01f, new Color(0.8f, 0.1f, 0.1f), parent);
+        Strip("Vibreur droit", right, Offset(right, left, -1f), 0.01f, new Color(0.8f, 0.1f, 0.1f), parent);
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ground.name = "Herbe";
+        ground.transform.SetParent(parent);
+        Vector3 c0 = Vector3.zero;
+        foreach (var p in pts) c0 += p / n;
+        ground.transform.position = c0 + Vector3.down * 0.05f;
+        ground.transform.localScale = new Vector3(400, 1, 400);
+        ground.GetComponent<Renderer>().material.color = new Color(0.22f, 0.42f, 0.18f);
+    }
+
+    static Vector3[] Offset(Vector3[] edge, Vector3[] other, float d)
+    {
+        var o = new Vector3[edge.Length];
+        for (int i = 0; i < edge.Length; i++) o[i] = edge[i] + (edge[i] - other[i]).normalized * -d;
+        return o;
+    }
+
+    static void Strip(string name, Vector3[] a, Vector3[] b, float h, Color col, Transform parent)
+    {
+        int n = a.Length;
+        var v = new Vector3[2 * n];
+        var tris = new List<int>(6 * n);
+        for (int i = 0; i < n; i++)
+        {
+            v[2 * i] = a[i] + Vector3.up * h;
+            v[2 * i + 1] = b[i] + Vector3.up * h;
+            int j = (i + 1) % n;
+            tris.AddRange(new[] { 2 * i, 2 * j, 2 * i + 1, 2 * i + 1, 2 * j, 2 * j + 1 });
+        }
+        var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, vertices = v };
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(parent);
+        go.GetComponent<MeshFilter>().mesh = mesh;
+        var mat = new Material(Shader.Find("Standard")) { color = col };
+        mat.SetFloat("_Glossiness", 0.15f);
+        go.GetComponent<MeshRenderer>().material = mat;
+        // double face : les deux sens d'enroulement selon le côté
+        var back = Object.Instantiate(go, parent);
+        var m2 = Object.Instantiate(mesh);
+        var t2 = m2.triangles;
+        for (int k = 0; k < t2.Length; k += 3) (t2[k + 1], t2[k + 2]) = (t2[k + 2], t2[k + 1]);
+        m2.triangles = t2;
+        m2.RecalculateNormals();
+        back.GetComponent<MeshFilter>().mesh = m2;
+    }
+}
+
+public class ChaseCamera : MonoBehaviour
+{
+    public Transform target;
+    public float distance = 9f, height = 3f;
+
+    void LateUpdate()
+    {
+        if (target == null) return;
+        Vector3 want = target.position - target.forward * distance + Vector3.up * height;
+        transform.position = Vector3.Lerp(transform.position, want, 1f - Mathf.Exp(-6f * Time.deltaTime));
+        transform.LookAt(target.position + target.forward * 6f + Vector3.up * 0.6f);
+    }
+}
