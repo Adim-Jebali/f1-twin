@@ -79,6 +79,17 @@ Résultat du test de lancement : voir section 6.
 5. Pour la suite : Modèle CasADi Python (même équations que le C++, à garder synchronisés, idéalement génération de code CasADi → C), simulation quasi statique g-g-v, calibration Optuna (ClA, CdA, P, µ, répartition) avec bornes physiques. Livrable : courbe vitesse simulée vs réelle + RMSE (< 10 km/h visé).
 6. Puis jours 3 à 7 du plan.
 
-## 6. Test de CARLA
+## 6. Test de CARLA (21/12, ~04 h heure locale)
 
-(à compléter à la fin de l'installation)
+- Installé : `~/CARLA_0.9.16` (19 Go ; il reste 21 Go libres sur `/`).
+- **Avec rendu (`-quality-level=Low -RenderOffScreen`) : tué par le noyau (OOM)** au chargement, deux fois, même en demandant Town01. La RAM (7,6 Go) et le swap (3,8 Go) se remplissent entièrement. L'argument de carte au lancement est ignoré : la carte par défaut reste Town10HD_Opt, la plus lourde.
+- **Sans rendu (`-nullrhi -nosound --ros2`) : OK.** Le serveur occupe 5,5 Go de RAM. Client Python 0.9.16 connecté, mode synchrone à dt = 0,02 s : ~2 100 ticks/s, véhicule `hero` créé.
+- **ROS 2 natif : OK, mais sur le domaine 0.** On voit `/clock`, `/carla/hero/vehicle_control_cmd` et `/carla/hero/ackermann_control_cmd`. **Attention : le `.bashrc` d'Adim fixe `ROS_DOMAIN_ID=30`, alors que CARLA publie sur le domaine 0.** Il faut lancer les nœuds avec `ROS_DOMAIN_ID=0` quand ils parlent à CARLA, ou choisir un seul domaine pour tout le projet.
+- Commande qui marche aujourd'hui : `cd ~/CARLA_0.9.16 && ./CarlaUE4.sh -nullrhi -nosound --ros2`
+
+**Pour avoir l'affichage 3D (nécessite sudo, donc Adim) :**
+1. Ajouter 8 Go de swap, comme le prévoit le plan :
+   `sudo fallocate -l 8G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2`
+2. Fermer les applications gourmandes (navigateur) avant de lancer CARLA.
+3. Charger ensuite une carte légère, puis notre `monza.xodr` (jour 3), avec `client.load_world('Town01')` ou `generate_opendrive_world()`, plutôt que Town10HD.
+4. Si ça ne suffit pas, rester en `-nullrhi` pour le développement : la dynamique et le RL ne dépendent pas du rendu.
