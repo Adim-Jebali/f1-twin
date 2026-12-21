@@ -23,8 +23,9 @@ public static class OsmBuilder
         }
         public void Quad2(Vector3 a, Vector3 b, Vector3 c, Vector3 d)  // double face
         {
-            int k = v.Count; v.Add(a); v.Add(b); v.Add(c); v.Add(d);
-            t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3, k, k + 2, k + 1, k, k + 3, k + 2 });
+            // sommets dupliqués par face : sinon les normales des deux faces s'annulent (murs noirs)
+            int k = v.Count; v.Add(a); v.Add(b); v.Add(c); v.Add(d); v.Add(a); v.Add(b); v.Add(c); v.Add(d);
+            t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3, k + 4, k + 6, k + 5, k + 4, k + 7, k + 6 });
         }
         public void Emit(string name, Material m, Transform parent, bool shadows = true)
         {

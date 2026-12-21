@@ -1,0 +1,2 @@
+Textures : ambientCG.com (CC0 1.0) - Asphalt031, Grass004, Concrete034.
+Données carto : (c) contributeurs OpenStreetMap, licence ODbL.

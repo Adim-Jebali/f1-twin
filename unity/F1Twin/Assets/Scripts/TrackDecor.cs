@@ -44,18 +44,23 @@ public static class TrackDecor
         QualitySettings.shadowDistance = 180f;
 
         // Textures procédurales
-        var asphalt = Mat(Color.white, NoiseTex(new Color(0.09f, 0.09f, 0.10f), new Color(0.17f, 0.17f, 0.18f), 6f, false), 0.25f);
-        var runoff = Mat(Color.white, NoiseTex(new Color(0.10f, 0.26f, 0.14f), new Color(0.15f, 0.33f, 0.18f), 5f, false), 0.2f);
+        var asphalt = Photo("asphalt", new Vector2(4f, 4f), new Color(0.38f, 0.38f, 0.40f), 0.2f)
+                      ?? Mat(Color.white, NoiseTex(new Color(0.09f, 0.09f, 0.10f), new Color(0.17f, 0.17f, 0.18f), 6f, false), 0.25f);
+        var runoff = Mat(Color.white, NoiseTex(new Color(0.16f, 0.22f, 0.18f), new Color(0.21f, 0.28f, 0.23f), 5f, false), 0.2f);
         var kerb = Mat(Color.white, KerbTex(), 0.3f);
         var white = Mat(new Color(0.95f, 0.95f, 0.95f), null, 0.3f);
         var steel = Mat(new Color(0.70f, 0.72f, 0.75f), null, 0.6f);
-        var fence = Mat(new Color(0.62f, 0.62f, 0.60f), NoiseTex(new Color(0.55f, 0.55f, 0.53f), new Color(0.70f, 0.70f, 0.68f), 8f, false), 0.1f);
+        var fence = Photo("concrete", new Vector2(1f, 0.3f), new Color(0.9f, 0.9f, 0.88f), 0.1f) ?? Mat(new Color(0.62f, 0.62f, 0.60f), NoiseTex(new Color(0.55f, 0.55f, 0.53f), new Color(0.70f, 0.70f, 0.68f), 8f, false), 0.1f);
 
         var grass = parent.Find("Herbe");
         if (grass != null)
         {
-            var g = Mat(Color.white, NoiseTex(new Color(0.20f, 0.36f, 0.14f), new Color(0.32f, 0.50f, 0.20f), 10f, true), 0.05f);
-            g.mainTextureScale = new Vector2(200, 200);  // ~20 m par motif
+            var g = Photo("grass", new Vector2(1200, 1200), new Color(0.45f, 0.62f, 0.32f), 0.05f);  // ~3,3 m par motif
+            if (g == null)
+            {
+                g = Mat(Color.white, NoiseTex(new Color(0.20f, 0.36f, 0.14f), new Color(0.32f, 0.50f, 0.20f), 10f, true), 0.05f);
+                g.mainTextureScale = new Vector2(200, 200);
+            }
             grass.GetComponent<Renderer>().material = g;
         }
 
@@ -279,6 +284,27 @@ public static class TrackDecor
         var m = new Material(Shader.Find("Standard")) { color = c, enableInstancing = true };
         if (tex != null) m.mainTexture = tex;
         m.SetFloat("_Glossiness", smooth);
+        return m;
+    }
+
+    // Texture photo CC0 (ambientCG) depuis StreamingAssets/textures : <nom>_color.jpg + <nom>_normal.jpg (OpenGL)
+    static Material Photo(string name, Vector2 tiling, Color tint, float smooth)
+    {
+        string dir = System.IO.Path.Combine(Application.streamingAssetsPath, "textures");
+        string cp = System.IO.Path.Combine(dir, name + "_color.jpg"), np = System.IO.Path.Combine(dir, name + "_normal.jpg");
+        if (!System.IO.File.Exists(cp)) return null;
+        var col = new Texture2D(2, 2, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
+        col.LoadImage(System.IO.File.ReadAllBytes(cp));
+        var m = Mat(tint, col, smooth);
+        m.mainTextureScale = tiling;
+        if (System.IO.File.Exists(np))
+        {
+            var nrm = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
+            nrm.LoadImage(System.IO.File.ReadAllBytes(np));
+            m.SetTexture("_BumpMap", nrm);
+            m.SetFloat("_BumpScale", 1f);
+            m.EnableKeyword("_NORMALMAP");
+        }
         return m;
     }
 
