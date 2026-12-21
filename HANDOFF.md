@@ -268,3 +268,8 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
 - Interprétation : µ = 2,29 avait été calibré avec le QSS, qui surestime les chicanes. Avec le modèle transitoire, ce µ est trop élevé dans les virages rapides.
 - **Prochaine étape :** recalibrer (µ, ClA, freins) avec l'OCP dans la boucle Optuna ; utiliser ds 6 puis affiner, avec initialisation par la solution précédente.
 - Ensuite : brancher raceline_mintime.csv (contrôleur + Unity), ajouter l'ERS dans l'OCP, puis le MPCC.
+
+## Réglages écran modifiés le 22/12 (réversible)
+- idle-dim : true -> false ; screensaver idle-activation-enabled : true -> false
+- idle-delay était déjà 0 (jamais), veille auto 'nothing'. Inhibiteur systemd 'F1 twin' 12 h.
+- Restaurer : gsettings set org.gnome.settings-daemon.plugins.power idle-dim true ; gsettings set org.gnome.desktop.screensaver idle-activation-enabled true

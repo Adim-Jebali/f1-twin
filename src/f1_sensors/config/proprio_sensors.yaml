@@ -1,0 +1,20 @@
+# Capteurs proprioceptifs (ordres de grandeur : IMU MEMS automobile haut de gamme, GNSS RTK bi-fréquence)
+proprio_sensors:
+  ros__parameters:
+    seed: 42
+    imu:
+      gyro_noise_density: 1.7e-4    # rad/s/sqrt(Hz)
+      gyro_bias_rw: 2.0e-5
+      accel_noise_density: 2.0e-3   # m/s^2/sqrt(Hz)
+      accel_bias_rw: 3.0e-4
+      heading_sigma: 0.005          # rad
+    gnss:
+      rate: 10.0
+      sigma_h: 0.02                 # m (RTK) ; 1.5 pour un GNSS standard
+      latency: 0.05
+      lat0: 45.6156                 # origine locale (Autodromo di Monza)
+      lon0: 9.2811
+      alt0: 162.0
+    wheel:
+      scale_error: 0.003
+      noise_density: 0.01

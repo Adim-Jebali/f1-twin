@@ -27,6 +27,8 @@ def main():
     ap.add_argument("--ds", type=float, default=2.0)
     ap.add_argument("--margin", type=float, default=1.2)
     ap.add_argument("--full", action="store_true", help="tour complet périodique ; exporte data/raceline_mintime.csv")
+    ap.add_argument("--calib", type=int, default=0,
+                    help="N évaluations Nelder-Mead de (mu, ClA, brake_scale) contre les secteurs de VER (avec --full)")
     a = ap.parse_args()
 
     P = yaml.safe_load(open(ROOT / "src/f1_dynamics/config/f1_monza_calibrated.yaml"))["f1_dynamics"]["ros__parameters"]
@@ -52,6 +54,10 @@ def main():
     v0 = float(np.interp(a.s0, tel.s, tel.v_kmh)) / 3.6
 
     opti = ca.Opti()
+    p0 = np.array([mu, cla, bscale])
+    par = opti.parameter(3)        # paramètres calibrés : le NLP est construit une seule fois
+    opti.set_value(par, p0)
+    mu, cla, bscale = par[0], par[1], par[2]
     X = opti.variable(5, N)   # n, xi, vx, vy, r
     U = opti.variable(3, N)   # delta, Fd >= 0 (traction, kN), Fb <= 0 (freinage, kN)
     n, xi, vx, vy, r = X[0, :], X[1, :], X[2, :], X[3, :], X[4, :]
@@ -110,8 +116,10 @@ def main():
     opti.set_initial(delta, np.clip(L * kap, -0.3, 0.3))
     opti.set_initial(r, v_init * kap)   # lacet cohérent avec la courbure
     opti.set_initial(Fd, 5.0)
-    opti.solver("ipopt", {"print_time": False}, {"max_iter": 3000, "print_level": 5 if a.full else 0, "print_frequency_iter": 25, "tol": 1e-4, "acceptable_tol": 1e-3, "acceptable_iter": 10})
+    opti.solver("ipopt", {"print_time": False}, {"max_iter": 3000, "print_level": 0, "tol": 1e-4, "acceptable_tol": 1e-3, "acceptable_iter": 10})
     sol = opti.solve()
+    if a.full and a.calib:
+        sol = calibrate(opti, sol, par, p0, s, vx, a, tel, a.calib)
     v = sol.value(vx) * 3.6
     v_real = np.interp(s, tel.s, tel.v_kmh)
     i_min = np.argmin(v)
@@ -120,9 +128,66 @@ def main():
     print(f"Vitesse mini : transitoire {v.min():.0f} km/h à s = {s[i_min]:.0f} m | VER {v_real.min():.0f} km/h")
     if a.full:
         export_raceline(tr, s, sol.value(n), v / 3.6, a.s1)
+    if a.full:
+        st = sector_times(s, v / 3.6, a.s1, tel)
+        for i in range(3):
+            print(f"S{i + 1} : VER {REAL_SECTORS[i]:.3f} s | jumeau {st[i]:.3f} s | écart {st[i] - REAL_SECTORS[i]:+.3f} s")
     out = ROOT / ("data/mintime_lap.csv" if a.full else "data/mintime_segment.csv")
     pd.DataFrame(dict(s=s, v_kmh=v, v_real=v_real, n=sol.value(n), delta=sol.value(delta))).to_csv(out, index=False)
     print(f"-> {out}")
+
+
+REAL_SECTORS = np.array([26.262, 26.483, 26.047])  # VER Q3 2025, tour 17 (OpenF1 duration_sector_1/2/3)
+
+
+def sector_times(s, v, L, tel):
+    ds = np.diff(np.r_[s, L])
+    tt = np.r_[0, np.cumsum(2 * ds / (v + np.roll(v, -1)))]
+    b1 = np.interp(REAL_SECTORS[0], tel.t, tel.s)
+    b2 = np.interp(REAL_SECTORS[:2].sum(), tel.t, tel.s)
+    t1, t2 = np.interp([b1, b2], np.r_[s, L], tt)
+    return np.array([t1, t2 - t1, tt[-1] - t2])
+
+
+def calibrate(opti, sol, par, p0, s, vx, a, tel, n_eval):
+    """Nelder-Mead sur (mu, ClA, brake_scale) ; chaque évaluation repart à chaud de la meilleure solution."""
+    from scipy.optimize import minimize
+    v_real = np.interp(s, tel.s, tel.v_kmh) / 3.6
+    best = {"J": np.inf, "sol": sol, "p": p0}
+    log = open(ROOT / "log_run/calib_mintime.log", "a")
+
+    def J(p):
+        p = np.clip(p, [1.4, 2.0, 0.4], [2.6, 6.0, 1.0])
+        opti.set_value(par, p)
+        opti.set_initial(best["sol"].value_variables())
+        try:
+            so = opti.solve()
+        except RuntimeError:
+            log.write(f"{p} échec\n"); log.flush()
+            return 1e3
+        v = so.value(vx)
+        st = sector_times(s, v, a.s1, tel)
+        rmse = np.sqrt(np.mean((v - v_real) ** 2)) * 3.6
+        cost = float(np.sum((st - REAL_SECTORS) ** 2) + (rmse / 10) ** 2)
+        log.write(f"mu {p[0]:.4f} cla {p[1]:.3f} bs {p[2]:.3f} | secteurs {np.round(st - REAL_SECTORS, 3)} "
+                  f"| tour {st.sum():.3f} | RMSE {rmse:.1f} | J {cost:.4f}\n"); log.flush()
+        if cost < best["J"]:
+            best.update(J=cost, sol=so, p=p)
+        return cost
+
+    minimize(J, p0, method="Nelder-Mead",
+             options=dict(maxfev=n_eval, initial_simplex=[p0, p0 * [0.92, 1, 1], p0 * [1, 1.15, 1], p0 * [1, 1, 1.25]]))
+    p = best["p"]
+    print(f"Calibrage transitoire : mu {p[0]:.4f}, ClA {p[1]:.3f}, brake_scale {p[2]:.3f} (J {best['J']:.4f})")
+    cfg = yaml.safe_load(open(ROOT / "src/f1_dynamics/config/f1_monza_calibrated.yaml"))
+    rp = cfg["f1_dynamics"]["ros__parameters"]
+    rp["tyre"]["mu"], rp["aero"]["cla"], rp["powertrain"]["brake_scale"] = round(float(p[0]), 4), round(float(p[1]), 4), round(float(p[2]), 4)
+    out = ROOT / "src/f1_dynamics/config/f1_monza_mintime.yaml"
+    with open(out, "w") as fo:
+        fo.write("# Calibré par scripts/mintime_segment.py --full --calib (temps minimal transitoire vs secteurs VER)\n")
+        yaml.safe_dump(cfg, fo, sort_keys=False)
+    print(f"-> {out}")
+    return best["sol"]
 
 
 def export_raceline(tr, s, n, v, L):
