@@ -84,6 +84,9 @@ def main():
     ap.add_argument("--params", default=str(ROOT / "src/f1_dynamics/config/f1_monza.yaml"))
     ap.add_argument("--ds", type=float, default=3.0)
     ap.add_argument("--margin", type=float, default=1.2, help="demi-largeur voiture + sécurité [m]")
+    ap.add_argument("--smooth", type=int, default=9, help="fenêtre savgol de la ligne centrale (0 = aucun lissage)")
+    ap.add_argument("--chicane_margin", type=float, default=0.0,
+                    help="marge supplémentaire dans les virages serrés (saucisses/vibreurs hauts des chicanes) [m]")
     a = ap.parse_args()
 
     tr = pd.read_csv(a.track)
@@ -93,10 +96,17 @@ def main():
     wl = np.interp(np.arange(len(cx)) * ds, s_old, tr.w_left)
     wr = np.interp(np.arange(len(cx)) * ds, s_old, tr.w_right)
     # léger lissage de la ligne centrale (bruit de mesure TUM)
-    cx = savgol_filter(cx, 9, 3, mode="wrap"); cy = savgol_filter(cy, 9, 3, mode="wrap")
+    if a.smooth >= 5:
+        cx = savgol_filter(cx, a.smooth, 3, mode="wrap"); cy = savgol_filter(cy, a.smooth, 3, mode="wrap")
 
-    print("Optimisation courbure minimale :")
-    rx, ry, alpha = min_curvature(cx, cy, wl, wr, ds, a.margin)
+    # Marge variable : dans les chicanes (|kappa| > 1/80 m sur la ligne centrale), les saucisses interdisent
+    # d'utiliser toute la largeur ; la ligne min-courbure « ouvre » sinon trop la chicane.
+    dx, dy = np.gradient(cx), np.gradient(cy)
+    k_c = np.abs(dx * np.gradient(dy) - dy * np.gradient(dx)) / np.maximum((dx**2 + dy**2) ** 1.5, 1e-9)
+    tight = np.convolve(np.r_[k_c[-10:], k_c, k_c[:10]] > 1 / 80, np.ones(21), "same")[10:-10] > 0
+    margin = a.margin + a.chicane_margin * tight
+    print(f"Optimisation courbure minimale : marge {a.margin} m (+{a.chicane_margin} m sur {tight.mean() * 100:.0f} % du tour)")
+    rx, ry, alpha = min_curvature(cx, cy, wl, wr, ds, margin)
     rx, ry, s, Lr = resample(rx, ry, a.ds)
     dsr = Lr / len(rx)
     k = curvature(rx, ry, dsr)

@@ -28,6 +28,8 @@ class Car:
     p_ers: float = 120e3          # MGU-K, plafond réglementaire 120 kW
     e_ers: float = 4.0e6          # énergie MGU-K déployable par tour [J] (4 MJ, règlement 2025)
     mu_load_sens: float = 0.0     # sensibilité à la charge : mu = mu0 (1 - k (Fz/Fz0 - 1))
+    j_lat: float = 0.0            # jerk latéral max [m/s^3] ; > 0 : v <= (j / |dkappa/ds|)^(1/3)
+                                  # (transitoire de lacet ignoré par le QSS dans les changements d'appui)
     mu: float = 1.7
     c_roll: float = 0.012
     lf: float = 1.98
@@ -74,6 +76,9 @@ def qss(car: Car, s, kappa, v_start=None, return_ers=False):
         ok = car.mass * mid * mid * k <= mu_eff(fz_of(mid)) * fz_of(mid)
         lo, hi = np.where(ok, mid, lo), np.where(ok, hi, mid)
     v_lat = lo
+    if car.j_lat > 0:
+        dk = np.abs(np.gradient(kappa, s))
+        v_lat = np.minimum(v_lat, np.cbrt(car.j_lat / np.maximum(dk, 1e-9)))
 
     def ax_avail(v, kk, sign, power):
         fz = fz_of(v)

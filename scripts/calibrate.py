@@ -27,6 +27,7 @@ BOUNDS = {  # bornes physiquement plausibles (F1 2025, configuration basse charg
     "p_ice": (520e3, 640e3),     # moteur thermique ; + MGU-K 120 kW limité à 4 MJ par tour
     "brake_scale": (0.5, 1.0),
     "traction_scale": (0.8, 1.6),
+    "j_lat": (30.0, 400.0),      # jerk latéral : transitoire des chicanes
 }
 
 
@@ -116,6 +117,7 @@ def main():
     rp["powertrain"]["power_max"] = round(best["p_ice"] + 120e3, 1)  # C++ : pas encore de limite d'énergie ERS
     rp["powertrain"]["p_ice"] = round(best["p_ice"], 1)
     rp["tyre"]["mu_load_sens"] = round(best["mu_load_sens"], 4)
+    rp["tyre"]["j_lat"] = round(best["j_lat"], 1)
     rp["powertrain"]["brake_scale"] = round(best["brake_scale"], 4)
     rp["tyre"]["traction_scale"] = round(best["traction_scale"], 4)
     out = ROOT / "src/f1_dynamics/config/f1_monza_calibrated.yaml"

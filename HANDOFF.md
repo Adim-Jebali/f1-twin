@@ -215,3 +215,18 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
    - pont Pirelli.
 6. **Tribunes** : positions réelles (centrale, Parabolica, variante del Rettifilo) ; panneaux publicitaires génériques sans marque.
 7. **Monoplace** : maillage 3D CC0 ou modélisé (Blender) aux cotes 2025 ; roues qui tournent et braquent depuis /vehicle_state.
+
+## 11. Écart dans les chicanes : diagnostic (21/12, soir)
+- Nouveaux outils (désactivés par défaut) :
+  - `raceline.py --chicane_margin` : marge supplémentaire dans les virages serrés ;
+  - `raceline.py --smooth` : lissage de la ligne centrale ;
+  - `qss_laptime.Car.j_lat` : limite de jerk latéral, calibrable.
+- Résultats :
+  - marge chicane +1,5 m : pire (RMSE 20,6 km/h) ;
+  - jerk latéral : l'optimiseur le pousse à 300 m/s³, donc inactif ; chicanes toujours +20 à +35 %.
+- La ligne centrale TUM est assez serrée (R min 8 m à la variante del Rettifilo). L'écart vient de deux limites :
+  - le QSS ignore le transitoire de lacet et le glissement combiné dans un changement d'appui ;
+  - la ligne de courbure minimale n'est pas une ligne en temps minimal.
+- Calibrage retenu : celui de la section 9 (tests colcon 16/16 OK).
+  - Le jeu « mu 2.40 » rend la boucle fermée instable (écart 11 m) ; il a été écarté.
+- **Vraie solution (semaine prochaine)** : problème de temps minimal transitoire (CasADi/IPOPT) avec le modèle bicyclette dynamique. La direction, les forces et l'ERS deviennent des commandes, et la vitesse en chicane sort de la dynamique au lieu d'être un plafond QSS.
