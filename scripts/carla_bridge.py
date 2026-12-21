@@ -47,8 +47,8 @@ class CarlaBridge(Node):
         if args.reload or "OpenDrive" not in world.get_map().name:
             xodr = pathlib.Path(args.xodr).read_text()
             params = carla.OpendriveGenerationParameters(
-                vertex_distance=2.0, max_road_length=200.0, wall_height=0.8,
-                additional_width=1.0, smooth_junctions=True, enable_mesh_visibility=True)
+                vertex_distance=6.0, max_road_length=500.0, wall_height=0.0,
+                additional_width=0.0, smooth_junctions=True, enable_mesh_visibility=True)
             self.get_logger().info("chargement de monza.xodr dans CARLA...")
             world = self.client.generate_opendrive_world(xodr, params)
         self.world = world
