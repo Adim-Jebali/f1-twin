@@ -230,3 +230,23 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
 - Calibrage retenu : celui de la section 9 (tests colcon 16/16 OK).
   - Le jeu « mu 2.40 » rend la boucle fermée instable (écart 11 m) ; il a été écarté.
 - **Vraie solution (semaine prochaine)** : problème de temps minimal transitoire (CasADi/IPOPT) avec le modèle bicyclette dynamique. La direction, les forces et l'ERS deviennent des commandes, et la vitesse en chicane sort de la dynamique au lieu d'être un plafond QSS.
+
+## 12. Temps minimal transitoire + tableau de bord (21/12, fin)
+- `scripts/mintime_segment.py` (CasADi/IPOPT) :
+  - modèle bicyclette dynamique en repère de Frenet, Pacejka, ellipses par essieu, puissance, freins répartis ;
+  - commandes séparées traction / freinage (en kN), initialisation sur la vitesse réelle de VER.
+- 1re chicane (s = 600–1250 m) :
+  - v min 74 km/h (VER 73 ; QSS 101) ;
+  - temps 12,165 s (VER 12,365 s).
+  - **Hypothèse confirmée : l'écart en chicane venait du QSS.**
+- Suite : tour complet périodique (n, xi, vx, vy, r continus à s = 0 / L), ERS (état d'énergie), friction map TUM. Ensuite :
+  - exporter la trajectoire et la vitesse vers raceline.csv ;
+  - recalibrer contre VER par secteur ;
+  - servir de référence au MPCC.
+- `src/f1_bringup/plotjuggler/f1_engineer.xml` :
+  - onglet Pilotage : vitesse, gaz/frein, braquage, ey ;
+  - onglet Dynamique : ax/ay en g, lacet, dérive beta, charges Fz.
+- Installation (Adim, sudo) : `sudo apt install ros-humble-plotjuggler-ros`
+- Lancement : `ros2 run plotjuggler plotjuggler -l install/f1_bringup/share/f1_bringup/plotjuggler/f1_engineer.xml`
+- À ajouter : delta-temps vs VER, secteurs et ERS (publier un topic `telemetry` depuis controller_node) ; HUD télémétrie Unity.
+- docs/STATE_OF_THE_ART.md : feuille de route d'après TUM, MPCC, F1TENTH, L2R et AWSIM.
