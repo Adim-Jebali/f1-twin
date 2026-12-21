@@ -1,0 +1,11 @@
+ekf_localization:
+  ros__parameters:
+    noise:
+      gyro_sigma: 0.017      # = densité 1.7e-4 / sqrt(0.01 s)
+      accel_sigma: 0.2
+      bias_rw: 2.0e-5
+      pos_rw: 0.01
+    gnss_sigma: 0.02
+    wheel_sigma: 0.15
+    heading_sigma: 0.005
+    heading_update_every: 10   # cap AHRS à 10 Hz

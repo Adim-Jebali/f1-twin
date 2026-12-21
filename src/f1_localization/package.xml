@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>f1_localization</name>
+  <version>0.1.0</version>
+  <description>EKF de localisation F1 : prédiction IMU, corrections GNSS RTK, vitesse roue et cap AHRS ; estimation du biais gyro</description>
+  <maintainer email="adim@users.noreply.local">Adim</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <build_depend>eigen</build_depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>sensor_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>std_msgs</depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>
