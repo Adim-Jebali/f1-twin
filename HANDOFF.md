@@ -182,3 +182,36 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
   - modèle thermique des pneus ;
   - Unity 6.3 (ouvrir F1Twin, tester l'endpoint) ;
   - maquette 3D CC0.
+
+## 10. Unity 6.3 opérationnel (21/12, soir)
+- Corrections apportées :
+  - culture invariante, car la virgule décimale fr/ar cassait le JSON du ROS-TCP-Endpoint ;
+  - define `ROS2` (Standalone) ;
+  - paquets inutiles retirés (purchasing, analytics, collab, multiplayer, xr) ;
+  - Assets/Editor/AutoPlay.cs lance Play à l'ouverture.
+- Lancement : endpoint (`ROS_IP:=127.0.0.1`) + `twin.launch.py` (ROS_DOMAIN_ID=0), puis Unity avec `LC_ALL=C.UTF-8`.
+- TrackDecor.cs, première passe procédurale du décor :
+  - asphalte, herbe et dégagements texturés ;
+  - lignes blanches, vibreurs rouge et blanc ;
+  - rails Armco, grillage ;
+  - ~1400 arbres combinés ;
+  - tribunes de la ligne droite, portique de départ ;
+  - ciel procédural, brume, éclairage trilight.
+
+### Plan « Monza réaliste » (prochaine session)
+1. **Relief** : altitude réelle (SRTM / Copernicus GLO-30, Monza ~180–190 m) projetée sur le tracé, avec une Terrain Unity.
+2. **OpenStreetMap (ODbL)** :
+   - bâtiments : stands, paddock, tour de chronométrage ;
+   - zones boisées du parc ;
+   - tracé de la pit-lane et anneau de vitesse (banking) ;
+   - routes de service.
+3. **Textures PBR CC0** (ambientCG / Poly Haven) : asphalte, herbe, gravier, béton ; avec normal et roughness maps.
+4. **Éclairage** : HDRI CC0 (Poly Haven) ; passer en URP/HDRP pour le post-traitement (exposition, AO, bloom).
+5. **Éléments de piste** :
+   - vibreurs réels (saucisses dans les chicanes) ;
+   - panneaux de freinage 150 / 100 / 50 ;
+   - piles de pneus, barrières TecPro ;
+   - bacs à gravier de Parabolica (Curva Alboreto) et Ascari ;
+   - pont Pirelli.
+6. **Tribunes** : positions réelles (centrale, Parabolica, variante del Rettifilo) ; panneaux publicitaires génériques sans marque.
+7. **Monoplace** : maillage 3D CC0 ou modélisé (Blender) aux cotes 2025 ; roues qui tournent et braquent depuis /vehicle_state.

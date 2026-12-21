@@ -14,6 +14,14 @@ using UnityEngine;
 
 public class TwinBootstrap : MonoBehaviour
 {
+    // Locale fr/ar : la virgule décimale casse le JSON envoyé au ROS-TCP-Endpoint.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ForceInvariantCulture()
+    {
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
@@ -43,6 +51,7 @@ public class TwinBootstrap : MonoBehaviour
         sun.transform.rotation = Quaternion.Euler(50, -30, 0);
 
         TrackBuilder.Build(Path.Combine(Application.streamingAssetsPath, "monza.csv"), transform);
+        TrackDecor.Build(transform, sun);
         car = F1CarBuilder.Build(transform).transform;
         var first = TrackBuilder.FirstPose;
         car.SetPositionAndRotation(first.Item1, first.Item2);
@@ -79,6 +88,7 @@ public class TwinBootstrap : MonoBehaviour
 public static class TrackBuilder
 {
     public static (Vector3, Quaternion) FirstPose;
+    public static Vector3[] Center, Left, Right;
 
     public static void Build(string csvPath, Transform parent)
     {
@@ -106,6 +116,7 @@ public static class TrackBuilder
             right[i] = pts[i] - lft * wr[i];
         }
         FirstPose = (pts[0], Quaternion.LookRotation(pts[1] - pts[0], Vector3.up));
+        Center = pts.ToArray(); Left = left; Right = right;
 
         Strip("Asphalte", left, right, 0.0f, new Color(0.18f, 0.18f, 0.2f), parent);
         // vibreurs rouge et blanc d'1 m de chaque côté, herbe autour
