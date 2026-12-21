@@ -250,3 +250,21 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
 - Lancement : `ros2 run plotjuggler plotjuggler -l install/f1_bringup/share/f1_bringup/plotjuggler/f1_engineer.xml`
 - À ajouter : delta-temps vs VER, secteurs et ERS (publier un topic `telemetry` depuis controller_node) ; HUD télémétrie Unity.
 - docs/STATE_OF_THE_ART.md : feuille de route d'après TUM, MPCC, F1TENTH, L2R et AWSIM.
+
+## 13. Temps minimal sur le tour complet (21/12, fin de journée)
+- Commande : `.venv/bin/python scripts/mintime_segment.py --full --ds 6`
+  - ~5 min et 800 itérations IPOPT, initialisation sur la vitesse VER et un lacet v·κ.
+  - Avec ds 3 : pas de convergence en 25 min.
+- Sorties : `data/mintime_lap.csv` et `data/raceline_mintime.csv` (format raceline). **Pas encore branché sur le jumeau.**
+- Résultat avec les paramètres calibrés par le QSS : tour **77,92 s** (VER 78,79), RMSE 17,9 km/h.
+
+  | Secteur | VER | Jumeau | Écart |
+  |---|---|---|---|
+  | S1 | 26,26 s | 26,88 s | +0,61 s |
+  | S2 | 26,48 s | 26,24 s | −0,24 s |
+  | S3 | 26,05 s | 25,43 s | −0,62 s |
+
+  Vitesses mini : chicane 1 à 64 km/h (VER 73), Roggia 122 (111), Ascari 215 (196).
+- Interprétation : µ = 2,29 avait été calibré avec le QSS, qui surestime les chicanes. Avec le modèle transitoire, ce µ est trop élevé dans les virages rapides.
+- **Prochaine étape :** recalibrer (µ, ClA, freins) avec l'OCP dans la boucle Optuna ; utiliser ds 6 puis affiner, avec initialisation par la solution précédente.
+- Ensuite : brancher raceline_mintime.csv (contrôleur + Unity), ajouter l'ERS dans l'OCP, puis le MPCC.

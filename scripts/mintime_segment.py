@@ -26,6 +26,7 @@ def main():
     ap.add_argument("--s1", type=float, default=1250.0)
     ap.add_argument("--ds", type=float, default=2.0)
     ap.add_argument("--margin", type=float, default=1.2)
+    ap.add_argument("--full", action="store_true", help="tour complet périodique ; exporte data/raceline_mintime.csv")
     a = ap.parse_args()
 
     P = yaml.safe_load(open(ROOT / "src/f1_dynamics/config/f1_monza_calibrated.yaml"))["f1_dynamics"]["ros__parameters"]
@@ -38,6 +39,8 @@ def main():
     L = lf + lr
 
     tr = pd.read_csv(ROOT / "data/monza.csv")
+    if a.full:
+        a.s0, a.s1 = 0.0, float(tr.s.iloc[-1] + (tr.s.iloc[1] - tr.s.iloc[0]))
     s = np.arange(a.s0, a.s1, a.ds)
     kap = np.interp(s, tr.s, tr.kappa)
     wl = np.interp(s, tr.s, tr.w_left) - a.margin
@@ -86,23 +89,28 @@ def main():
         opti.subject_to((aux["Fxf"] / (mu * aux["Fzf"]))**2 + (aux["Fyf"] / (mu * aux["Fzf"]))**2 <= 1)
         opti.subject_to(1e3 * Fb[k] >= -bscale * mu * (aux["Fzf"] + aux["Fzr"]))
         opti.subject_to(1e3 * Fd[k] * vx[k] <= Pmax)
-        if k < N - 1:
-            f1, dt1, _ = f(X[:, k + 1], U[:, k + 1], k + 1)
-            opti.subject_to(X[:, k + 1] == X[:, k] + 0.5 * a.ds * (fk + f1))
-            T = T + 0.5 * a.ds * (dtk + dt1)
+        if k < N - 1 or a.full:
+            k1 = (k + 1) % N  # tour complet : la dernière maille referme la boucle (périodicité)
+            f1, dt1, _ = f(X[:, k1], U[:, k1], k1)
+            h = a.ds if k < N - 1 else (a.s1 - s[-1])
+            opti.subject_to(X[:, k1] == X[:, k] + 0.5 * h * (fk + f1))
+            T = T + 0.5 * h * (dtk + dt1)
     opti.subject_to(opti.bounded(ca.DM(-wr).T, n, ca.DM(wl).T))
     opti.subject_to(opti.bounded(-0.35, delta, 0.35))
     opti.subject_to(opti.bounded(0, Fd, 30)); opti.subject_to(opti.bounded(-60, Fb, 0))
     opti.subject_to(opti.bounded(10, vx, 100))
-    opti.subject_to(vx[0] == v0)
-    opti.subject_to(xi[0] == 0); opti.subject_to(vy[0] == 0); opti.subject_to(r[0] == 0); opti.subject_to(n[0] == 0)
+    if not a.full:
+        opti.subject_to(vx[0] == v0)
+        opti.subject_to(xi[0] == 0); opti.subject_to(vy[0] == 0); opti.subject_to(r[0] == 0); opti.subject_to(n[0] == 0)
     opti.minimize(T + 1e-2 * ca.sumsqr(ca.diff(delta)) + 1e-4 * ca.sumsqr(ca.diff(Fd + Fb)) + 1e-5 * ca.sumsqr(Fd * Fb))
 
     # initialisation : profil de vitesse réel (VER), braquage cinématique, tout le reste à zéro
     v_init = np.interp(s, tel.s, tel.v_kmh) / 3.6
     opti.set_initial(vx, v_init)
     opti.set_initial(delta, np.clip(L * kap, -0.3, 0.3))
-    opti.solver("ipopt", {"print_time": False}, {"max_iter": 5000, "print_level": 0, "tol": 1e-4, "acceptable_tol": 1e-3})
+    opti.set_initial(r, v_init * kap)   # lacet cohérent avec la courbure
+    opti.set_initial(Fd, 5.0)
+    opti.solver("ipopt", {"print_time": False}, {"max_iter": 3000, "print_level": 5 if a.full else 0, "print_frequency_iter": 25, "tol": 1e-4, "acceptable_tol": 1e-3, "acceptable_iter": 10})
     sol = opti.solve()
     v = sol.value(vx) * 3.6
     v_real = np.interp(s, tel.s, tel.v_kmh)
@@ -110,9 +118,28 @@ def main():
     print(f"Tronçon s = {a.s0:.0f}..{a.s1:.0f} m, entrée {v0 * 3.6:.0f} km/h")
     print(f"Temps transitoire : {sol.value(T):.3f} s")
     print(f"Vitesse mini : transitoire {v.min():.0f} km/h à s = {s[i_min]:.0f} m | VER {v_real.min():.0f} km/h")
-    out = ROOT / "data/mintime_segment.csv"
+    if a.full:
+        export_raceline(tr, s, sol.value(n), v / 3.6, a.s1)
+    out = ROOT / ("data/mintime_lap.csv" if a.full else "data/mintime_segment.csv")
     pd.DataFrame(dict(s=s, v_kmh=v, v_real=v_real, n=sol.value(n), delta=sol.value(delta))).to_csv(out, index=False)
     print(f"-> {out}")
+
+
+def export_raceline(tr, s, n, v, L):
+    """Trajectoire temps minimal -> data/raceline_mintime.csv (même format que raceline.py : s,x,y,psi,kappa,v,ax)."""
+    cx, cy = np.interp(s, tr.s, tr.x, period=L), np.interp(s, tr.s, tr.y, period=L)
+    psi_c = np.unwrap(np.arctan2(np.gradient(np.r_[cy, cy[0]])[:-1], np.gradient(np.r_[cx, cx[0]])[:-1]))
+    x, y = cx - n * np.sin(psi_c), cy + n * np.cos(psi_c)   # n > 0 : à gauche
+    dx, dy = np.diff(np.r_[x, x[0]]), np.diff(np.r_[y, y[0]])
+    seg = np.hypot(dx, dy)
+    sr = np.r_[0, np.cumsum(seg)[:-1]]
+    psi = np.arctan2(dy, dx)
+    kappa = np.diff(np.unwrap(np.r_[psi, psi[0]])) / np.maximum(seg, 1e-6)
+    dt = 2 * seg / (v + np.roll(v, -1))
+    ax = (np.roll(v, -1) - v) / dt
+    out = ROOT / "data/raceline_mintime.csv"
+    pd.DataFrame(dict(s=sr, x=x, y=y, psi=psi, kappa=kappa, v=v, ax=ax)).to_csv(out, index=False, float_format="%.4f")
+    print(f"Raceline temps minimal : {np.sum(dt):.3f} s sur {sr[-1] + seg[-1]:.1f} m -> {out}")
 
 
 if __name__ == "__main__":
