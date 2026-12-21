@@ -1,0 +1,6 @@
+build/
+install/
+log/
+cache/
+.venv/
+__pycache__/

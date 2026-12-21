@@ -1,0 +1,32 @@
+"""Lance le twin : modèle dynamique F1 + serveur de piste (CARLA et contrôleur viendront s'y brancher)."""
+import math
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def _start_pose(csv_path):
+    with open(csv_path) as f:
+        next(f)
+        a = [float(v) for v in next(f).split(",")]
+        b = [float(v) for v in next(f).split(",")]
+    return a[1], a[2], math.atan2(b[2] - a[2], b[1] - a[1])
+
+
+def generate_launch_description():
+    dyn_cfg = os.path.join(get_package_share_directory("f1_dynamics"), "config", "f1_monza.yaml")
+    track_csv = os.path.join(get_package_share_directory("f1_track"), "data", "monza.csv")
+    x0, y0, psi0 = _start_pose(track_csv)
+    use_sim_time = LaunchConfiguration("use_sim_time")
+    return LaunchDescription([
+        DeclareLaunchArgument("use_sim_time", default_value="false"),
+        Node(package="f1_track", executable="track_server_node", name="track_server",
+             parameters=[{"track_csv": track_csv, "use_sim_time": use_sim_time}]),
+        Node(package="f1_dynamics", executable="f1_dynamics_node", name="f1_dynamics",
+             parameters=[dyn_cfg, {"initial.x": x0, "initial.y": y0, "initial.psi": psi0,
+                                   "use_sim_time": use_sim_time}]),
+    ])
