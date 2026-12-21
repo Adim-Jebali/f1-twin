@@ -31,25 +31,25 @@ public static class TrackDecor
             RenderSettings.skybox = sky;
         }
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.62f, 0.70f, 0.82f);
-        RenderSettings.ambientEquatorColor = new Color(0.50f, 0.53f, 0.50f);
+        RenderSettings.ambientSkyColor = new Color(0.48f, 0.54f, 0.64f);
+        RenderSettings.ambientEquatorColor = new Color(0.38f, 0.40f, 0.38f);
         RenderSettings.ambientGroundColor = new Color(0.22f, 0.24f, 0.18f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.0011f;
+        RenderSettings.fogDensity = 0.0008f;
         RenderSettings.fogColor = new Color(0.74f, 0.80f, 0.86f);
         sun.color = new Color(1f, 0.96f, 0.88f);
-        sun.intensity = 1.35f;
+        sun.intensity = 1.05f;
         RenderSettings.sun = sun;
         QualitySettings.shadowDistance = 180f;
 
         // Textures procédurales
-        var asphalt = Mat(Color.white, NoiseTex(new Color(0.16f, 0.16f, 0.17f), new Color(0.27f, 0.27f, 0.28f), 6f, false), 0.25f);
-        var runoff = Mat(Color.white, NoiseTex(new Color(0.30f, 0.30f, 0.31f), new Color(0.40f, 0.40f, 0.40f), 5f, false), 0.2f);
+        var asphalt = Mat(Color.white, NoiseTex(new Color(0.09f, 0.09f, 0.10f), new Color(0.17f, 0.17f, 0.18f), 6f, false), 0.25f);
+        var runoff = Mat(Color.white, NoiseTex(new Color(0.10f, 0.26f, 0.14f), new Color(0.15f, 0.33f, 0.18f), 5f, false), 0.2f);
         var kerb = Mat(Color.white, KerbTex(), 0.3f);
         var white = Mat(new Color(0.95f, 0.95f, 0.95f), null, 0.3f);
         var steel = Mat(new Color(0.70f, 0.72f, 0.75f), null, 0.6f);
-        var fence = Mat(new Color(0.30f, 0.32f, 0.33f), null, 0.3f);
+        var fence = Mat(new Color(0.62f, 0.62f, 0.60f), NoiseTex(new Color(0.55f, 0.55f, 0.53f), new Color(0.70f, 0.70f, 0.68f), 8f, false), 0.1f);
 
         var grass = parent.Find("Herbe");
         if (grass != null)
@@ -59,19 +59,31 @@ public static class TrackDecor
             grass.GetComponent<Renderer>().material = g;
         }
 
+        // Zones de virage (courbure > 1/400 m, élargies de ±30 m) : les seules à recevoir des vibreurs
+        var corner = new bool[n];
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 a = C[(i + 5) % n] - C[i], b = C[i] - C[(i - 5 + n) % n];
+            float ang = Vector3.Angle(a, b) * Mathf.Deg2Rad, ds = 0.5f * (a.magnitude + b.magnitude);
+            if (ang / Mathf.Max(ds, 0.1f) > 1f / 400f)
+                for (int d = -15; d <= 15; d++) corner[(i + d + n) % n] = true;
+        }
+
         // Bandes à plat, du centre vers l'extérieur
         Ribbon("Asphalte", L, R, 0.00f, asphalt, parent, 1f, 12f, true);
         foreach (var side in new[] { (L, R, "G"), (R, L, "D") })
         {
             var e = side.Item1; var o = side.Item2;
             Ribbon("Ligne " + side.Item3, Out(e, o, -0.20f), e, 0.008f, white, parent, 1f, 10f, true);
-            Ribbon("Vibreur " + side.Item3, e, Out(e, o, 1.2f), 0.012f, kerb, parent, 1f, 2f, true);
+            var kOut = Out(e, o, 1.2f);
+            for (int i = 0; i < n; i++) if (!corner[i]) kOut[i] = e[i];   // largeur nulle hors virage
+            Ribbon("Vibreur " + side.Item3, e, kOut, 0.012f, kerb, parent, 1f, 2f, true);
             Ribbon("Dégagement " + side.Item3, Out(e, o, 1.2f), Out(e, o, 7f), 0.004f, runoff, parent, 1f, 12f, true);
             // Rail Armco (2 lisses) + grillage de sécurité
             var foot = Out(e, o, 7.2f);
             for (int k = 0; k < 2; k++)
                 Wall("Rail " + side.Item3 + k, foot, 0.45f + 0.35f * k, 0.28f, steel, parent);
-            Wall("Grillage " + side.Item3, Out(e, o, 7.6f), 0f, 3.2f, fence, parent);
+            Wall("Muret " + side.Item3, Out(e, o, 7.6f), 0f, 1.0f, fence, parent);
         }
 
         // Ligne de départ + portique
@@ -88,7 +100,7 @@ public static class TrackDecor
         // Tribunes le long de la ligne droite principale (~200 m avant / 250 m après la ligne)
         Color[] seatCols = { new Color(0.15f, 0.30f, 0.65f), new Color(0.70f, 0.12f, 0.12f), new Color(0.55f, 0.57f, 0.60f) };
         int st = 0;
-        for (int k = -100; k <= 125; k += 16)
+        for (int k = -100; k <= 125 && !OsmBuilder.Available; k += 16)  // OSM fournit les vraies tribunes
         {
             int i = (k + n) % n;
             foreach (var side in new[] { (L, R), (R, L) })
@@ -105,7 +117,7 @@ public static class TrackDecor
         var trunks = new List<CombineInstance>();
         var crowns = new List<CombineInstance>();
         Mesh cyl = PrimMesh(PrimitiveType.Cylinder), sph = PrimMesh(PrimitiveType.Sphere);
-        for (int a = 0; a < 2600 && crowns.Count < 1400; a++)
+        for (int a = 0; a < 2600 && crowns.Count < 1400 && !OsmBuilder.Available; a++)
         {
             int i = Random.Range(0, n);
             Vector3 nrm = (L[i] - R[i]).normalized * (Random.value < 0.5f ? 1f : -1f);
@@ -117,8 +129,8 @@ public static class TrackDecor
             trunks.Add(new CombineInstance { mesh = cyl, transform = Matrix4x4.TRS(p + Up * h * 0.5f, Quaternion.identity, new Vector3(0.45f, h * 0.5f, 0.45f)) });
             crowns.Add(new CombineInstance { mesh = sph, transform = Matrix4x4.TRS(p + Up * (h + r * 0.4f), Quaternion.Euler(0, Random.Range(0, 360f), 0), new Vector3(r * 2f, r * 1.7f, r * 2f)) });
         }
-        Combined("Troncs", trunks, Mat(new Color(0.30f, 0.22f, 0.15f), null, 0.1f), parent);
-        Combined("Feuillages", crowns, Mat(new Color(0.16f, 0.32f, 0.12f), NoiseTex(new Color(0.12f, 0.26f, 0.09f), new Color(0.26f, 0.44f, 0.16f), 14f, false), 0.05f), parent);
+        if (trunks.Count > 0) Combined("Troncs", trunks, Mat(new Color(0.30f, 0.22f, 0.15f), null, 0.1f), parent);
+        if (crowns.Count > 0) Combined("Feuillages", crowns, Mat(new Color(0.16f, 0.32f, 0.12f), NoiseTex(new Color(0.12f, 0.26f, 0.09f), new Color(0.26f, 0.44f, 0.16f), 14f, false), 0.05f), parent);
     }
 
     // Panneaux 150 / 100 / 50 m avant chaque zone de freinage forte de la trajectoire (raceline.csv : s,x,y,psi,kappa,v,ax)

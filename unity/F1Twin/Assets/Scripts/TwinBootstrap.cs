@@ -54,6 +54,7 @@ public class TwinBootstrap : MonoBehaviour
 
         TrackBuilder.Build(Path.Combine(Application.streamingAssetsPath, "monza.csv"), transform);
         TrackDecor.Build(transform, sun);
+        OsmBuilder.Build(transform);   // bâtiments, tribunes, bois, routes réels (OpenStreetMap)
         car = F1CarBuilder.Build(transform).transform;
         var first = TrackBuilder.FirstPose;
         car.SetPositionAndRotation(first.Item1, first.Item2);
@@ -183,13 +184,13 @@ public static class TrackBuilder
 public class ChaseCamera : MonoBehaviour
 {
     public Transform target;
-    public float distance = 9f, height = 3f;
+    public float distance = 6.2f, height = 1.8f;
 
     void LateUpdate()
     {
         if (target == null) return;
         Vector3 want = target.position - target.forward * distance + Vector3.up * height;
-        transform.position = Vector3.Lerp(transform.position, want, 1f - Mathf.Exp(-6f * Time.deltaTime));
-        transform.LookAt(target.position + target.forward * 6f + Vector3.up * 0.6f);
+        transform.position = Vector3.Lerp(transform.position, want, 1f - Mathf.Exp(-25f * Time.deltaTime));  // quasi rigide : pas de retard à 300 km/h
+        transform.LookAt(target.position + target.forward * 3f + Vector3.up * 0.7f);
     }
 }
