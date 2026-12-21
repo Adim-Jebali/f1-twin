@@ -51,24 +51,30 @@ Résultat du test de lancement : voir section 6.
 - Inférence : export **ONNX**, exécution **TensorRT** dans les nœuds C++.
 - Jamais CARLA et un entraînement en même temps (4 Go VRAM / 8 Go RAM).
 
-## 4. Déjà commencé (jour 1, partiel)
+## 4. Fait pendant la nuit du 21/12
 
-- `~/f1_twin_ws/` créé avec `src/ scripts/ data/ cache/` et `constraints.txt`. Pas encore de dépôt Git ni de paquet ROS.
-- `data/Monza.csv` : ligne centrale + largeurs du TUM racetrack-database (1 159 points, repère local).
-- `scripts/build_monza_data.py` : télécharge le tour VER (FastF1), recale la piste TUM sur le GPS (ICP 2D), rééchantillonne tous les 2 m, calcule la courbure, écrit `data/monza.csv` (s, x, y, w_left, w_right, kappa) et `data/track_vs_gps.png`. **Non validé** : bloqué par le point ci-dessous.
+- Dépôt Git `~/f1_twin_ws` (commit initial). Build : `source /opt/ros/humble/setup.bash && colcon build && colcon test && colcon test-result`.
+- **Outils Python hors ligne dans `~/f1_twin_ws/.venv`** (virtualenv isolé : fastf1 3.10, casadi, optuna, scipy, pandas, matplotlib). Il est isolé parce que fastf1 3.10 exige un numpy plus récent que celui de ROS. Lancer les scripts avec `.venv/bin/python scripts/...`.
+- `data/monza.csv` : piste TUM rééchantillonnée tous les 2 m (s, x, y, w_left, w_right, kappa). Longueur **5 789 m** (réf. 5 793 m, −0,07 %). Courbure max 0,122 (R = 8 m à la chicane, un peu serré : lissage à revoir pour la raceline).
+- `scripts/build_monza_data.py` : FastF1 + recalage ICP de la piste sur le GPS ; sans FastF1, il produit la piste TUM seule.
+- Paquets ROS 2 **C++** (rclcpp, composants, C++17, -Wall -Wextra) :
+  - `f1_msgs` : `VehicleState`, `ControlCmd` (steer_rate, throttle_brake ∈ [−1, 1]).
+  - `f1_dynamics` : bibliothèque `vehicle_model` sans dépendance ROS (bicyclette 7 états, Pacejka, appui/traînée/DRS, puissance limitée, transfert de charge, ellipse d'adhérence, RK4) + nœud `f1_dynamics_node` (1 kHz interne, 100 Hz publiés : `vehicle_state`, `odom`, TF map→base_link, service `reset`, freinage de sécurité si plus de commande depuis 0,2 s). Paramètres dans `config/f1_monza.yaml`.
+  - `f1_track` : bibliothèque `track` (lecture CSV, projection de Frenet locale O(1), interpolation, bords) + `track_server_node` (chemins latched `track/centerline|left_border|right_border`, `frenet_pose`).
+  - `f1_bringup` : `ros2 launch f1_bringup twin.launch.py` (pose initiale calculée sur la ligne de départ).
+- **14 tests gtest OK** (vitesse de pointe 320–380 km/h, freinage > 4 g à 300 km/h, ay bornée par l'ellipse, saturation du braquage, arrêt stable, pas de recul au freinage, Frenet sur cercle, cohérence de monza.csv). Vérifié en exécution : `vehicle_state` à 99,9 Hz, `frenet_pose` à s = 0 au départ.
+- Bug corrigé pendant les tests : le frein faisait reculer la voiture à l'arrêt.
+- CdA passé de 0,90 à 1,20 : avec 750 kW, 0,90 donnait 395 km/h en pointe, ce qui n'est pas réaliste.
 
-**Blocage FastF1** : `fastf1.get_session(2025, 'Monza', 'Q').load()` échoue (`SessionNotAvailableError`). `livetiming.formula1.com/static/` répond 401 et le miroir `livetiming-mirror.fastf1.dev` n'a pas cette session. Le serveur Ergast (jolpi.ca) répond. Pistes :
-1. Réessayer plus tard / mettre à jour fastf1 (`pip3 install --user -U -c constraints.txt fastf1`).
-2. Vérifier l'année du record : 1:18.792 = Q3, GP d'Italie, 6 septembre 2025.
-3. Repli : profil de vitesse issu d'une autre source publique, ou valider sur un tour Monza d'une année disponible (ex. 2024) en le signalant dans le rapport.
+**Blocage FastF1** : depuis fin 2026, le livetiming F1 exige un compte (`F1_USERNAME` / `F1_PASSWORD`, message explicite de fastf1 3.10). Sans compte, aucune session ne se charge (2025 comme 2024). **Adim doit créer un compte F1 gratuit et exporter ces deux variables dans son terminal**. Ensuite : `.venv/bin/python scripts/build_monza_data.py` (recalage GPS + télémétrie VER).
 
 ## 5. Prochaines étapes (dans l'ordre)
 
 1. Vérifier le test CARLA (section 6), puis `ros2 topic list` avec `--ros2` : doit voir `/clock`.
 2. Résoudre FastF1, lancer `python3 scripts/build_monza_data.py`, contrôler : longueur 5 793 m ± 0,5 %, écart GPS moyen < 5 m.
-3. `git init` dans `~/f1_twin_ws`, `.gitignore` (build/ install/ log/ cache/).
-4. Paquets ROS 2 C++ : `f1_msgs` (VehicleState, ControlCmd), `f1_dynamics` (modèle + intégrateur RK4, tests gtest de conservation / limites), `f1_track` (lecture monza.csv, projection Frenet), launch + YAML de paramètres.
-5. Modèle CasADi Python (même équations que le C++, à garder synchronisés, idéalement génération de code CasADi → C), simulation quasi statique g-g-v, calibration Optuna (ClA, CdA, P, µ, répartition) avec bornes physiques. Livrable : courbe vitesse simulée vs réelle + RMSE (< 10 km/h visé).
+3. Simulation quasi statique g-g-v (Python, mêmes équations que `vehicle_model.cpp`) : temps au tour théorique sur la ligne centrale.
+4. Calibration Optuna dès que la télémétrie est disponible.
+5. Pour la suite : Modèle CasADi Python (même équations que le C++, à garder synchronisés, idéalement génération de code CasADi → C), simulation quasi statique g-g-v, calibration Optuna (ClA, CdA, P, µ, répartition) avec bornes physiques. Livrable : courbe vitesse simulée vs réelle + RMSE (< 10 km/h visé).
 6. Puis jours 3 à 7 du plan.
 
 ## 6. Test de CARLA
