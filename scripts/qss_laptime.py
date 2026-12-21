@@ -23,7 +23,11 @@ class Car:
     rho: float = 1.20
     cla: float = 3.0
     cda: float = 1.20
-    power_max: float = 750e3
+    power_max: float = 750e3      # puissance totale si le modèle ERS est désactivé (p_ice = 0)
+    p_ice: float = 0.0            # moteur thermique [W] ; > 0 active le modèle ERS
+    p_ers: float = 120e3          # MGU-K, plafond réglementaire 120 kW
+    e_ers: float = 4.0e6          # énergie MGU-K déployable par tour [J] (4 MJ, règlement 2025)
+    mu_load_sens: float = 0.0     # sensibilité à la charge : mu = mu0 (1 - k (Fz/Fz0 - 1))
     mu: float = 1.7
     c_roll: float = 0.012
     lf: float = 1.98
@@ -51,36 +55,62 @@ def smooth_curvature(kappa, ds, window_m=20.0):
     return np.convolve(pad, k, mode="same")[n:-n]
 
 
-def qss(car: Car, s, kappa, v_start=None):
+def qss(car: Car, s, kappa, v_start=None, return_ers=False):
     ds = np.diff(np.r_[s, s[-1] + (s[1] - s[0])])
     k = np.abs(kappa) + 1e-6
-    # 1) vitesse limite en virage : m v^2 k = mu (m g + 0.5 rho ClA v^2)
-    den = car.mass * k - car.mu * 0.5 * car.rho * car.cla
-    v_lat = np.where(den > 0, np.sqrt(np.maximum(car.mu * car.mass * G / np.maximum(den, 1e-9), 0)), 400.0)
-    v_lat = np.minimum(v_lat, 120.0)
+    fz0 = car.mass * G
 
-    def ax_avail(v, kk, sign):
-        fz = car.mass * G + 0.5 * car.rho * car.cla * v * v
+    def mu_eff(fz):
+        # sensibilité à la charge des pneus : l'adhérence spécifique baisse quand l'appui augmente
+        return car.mu * np.maximum(1.0 - car.mu_load_sens * (fz / fz0 - 1.0), 0.5)
+
+    def fz_of(v):
+        return fz0 + 0.5 * car.rho * car.cla * v * v
+
+    # 1) vitesse limite en virage : m v^2 k = mu(Fz) Fz(v), résolue par dichotomie vectorisée
+    lo, hi = np.zeros_like(k), np.full_like(k, 120.0)
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        ok = car.mass * mid * mid * k <= mu_eff(fz_of(mid)) * fz_of(mid)
+        lo, hi = np.where(ok, mid, lo), np.where(ok, hi, mid)
+    v_lat = lo
+
+    def ax_avail(v, kk, sign, power):
+        fz = fz_of(v)
+        mu = mu_eff(fz)
         ay = v * v * kk
-        fx_grip = car.mu * fz * np.sqrt(max(0.0, 1.0 - (car.mass * ay / (car.mu * fz)) ** 2))
+        fx_grip = mu * fz * np.sqrt(max(0.0, 1.0 - (car.mass * ay / (mu * fz)) ** 2))
         drag = 0.5 * car.rho * car.cda * v * v + car.c_roll * fz
         if sign > 0:   # accélération : adhérence arrière + puissance
             fz_r = car.mass * G * car.lf / (car.lf + car.lr) + 0.5 * car.rho * car.cla * v * v * (1 - car.aero_balance_front)
-            fx = min(car.power_max / max(v, 5.0), car.traction_scale * fx_grip * fz_r / fz)
+            fx = min(power / max(v, 5.0), car.traction_scale * fx_grip * fz_r / fz)
             return (fx - drag) / car.mass
         return (car.brake_scale * fx_grip + drag) / car.mass  # décélération disponible
 
     n = len(s)
     v = v_lat.copy()
-    # passes avant/arrière, deux tours pour la périodicité
+    ers_on = np.zeros(n, bool)
+    # passes avant/arrière, deux tours pour la périodicité ; ERS : déploiement à pleine charge
+    # tant que l'énergie du tour n'est pas épuisée (« clipping » en fin de ligne droite sinon)
     for _ in range(2):
+        e_used = 0.0
         for i in range(n):
             j = (i + 1) % n
-            v[j] = min(v[j], np.sqrt(max(v[i] ** 2 + 2 * ax_avail(v[i], k[i], +1) * ds[i], 0.0)))
+            power = car.power_max
+            if car.p_ice > 0:
+                ers_on[i] = e_used < car.e_ers
+                power = car.p_ice + (car.p_ers if ers_on[i] else 0.0)
+            v_new = np.sqrt(max(v[i] ** 2 + 2 * ax_avail(v[i], k[i], +1, power) * ds[i], 0.0))
+            if v_new < v[j]:  # accélération limitée : moteur à pleine charge sur ce pas
+                if ers_on[i]:
+                    e_used += car.p_ers * ds[i] / max(v[i], 1.0)
+                v[j] = v_new
         for i in range(n - 1, -1, -1):
             j = (i + 1) % n
-            v[i] = min(v[i], np.sqrt(v[j] ** 2 + 2 * ax_avail(v[j], k[j], -1) * ds[i]))
+            v[i] = min(v[i], np.sqrt(v[j] ** 2 + 2 * ax_avail(v[j], k[j], -1, 0.0) * ds[i]))
     t = np.sum(2 * ds / (v + np.roll(v, -1)))
+    if return_ers:
+        return v, t, ers_on
     return v, t
 
 

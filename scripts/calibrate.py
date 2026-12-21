@@ -20,10 +20,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 REF_LAP = 78.792
 
 BOUNDS = {  # bornes physiquement plausibles (F1 2025, configuration basse charge Monza)
-    "mu": (1.4, 2.3),
-    "cla": (2.5, 5.0),
+    "mu": (1.4, 2.8),
+    "mu_load_sens": (0.0, 0.35),  # sensibilité à la charge des pneus
+    "cla": (2.5, 5.5),
     "cda": (0.8, 1.4),
-    "power_max": (650e3, 800e3),
+    "p_ice": (520e3, 640e3),     # moteur thermique ; + MGU-K 120 kW limité à 4 MJ par tour
     "brake_scale": (0.5, 1.0),
     "traction_scale": (0.8, 1.6),
 }
@@ -90,12 +91,31 @@ def main():
     for r in rows:
         print(f"{r[0]:>9} | {r[1]:5.0f} | {r[2]:5.0f} | {r[3]:+5.1f}")
 
+    # Temps par secteur : bornes réelles déduites des durées de secteur OpenF1, appliquées au twin
+    import urllib.request
+    url = "https://api.openf1.org/v1/laps?session_key=9908&driver_number=1&lap_number=17"
+    lap = json.load(urllib.request.urlopen(url, timeout=60))[0]
+    secs = [lap["duration_sector_1"], lap["duration_sector_2"], lap["duration_sector_3"]]
+    t_real = np.interp(s, s_tel[order], tel.t.to_numpy()[order])
+    ds_ = np.diff(np.r_[s, L])
+    t_twin = np.r_[0.0, np.cumsum(2 * ds_ / (v + np.roll(v, -1)))][:-1]
+    b1 = np.interp(secs[0], t_real, s)
+    b2 = np.interp(secs[0] + secs[1], t_real, s)
+    tw = [np.interp(b1, s, t_twin), np.interp(b2, s, t_twin) - np.interp(b1, s, t_twin)]
+    tw.append(t - tw[0] - tw[1])
+    print("Secteur | réel | twin | écart")
+    for i in range(3):
+        print(f"   S{i + 1}   | {secs[i]:6.3f} | {tw[i]:6.3f} | {tw[i] - secs[i]:+.3f} s")
+    sector_rows = [dict(sector=i + 1, real=secs[i], twin=tw[i]) for i in range(3)]
+
     cfg = yaml.safe_load(open(a.params))
     rp = cfg["f1_dynamics"]["ros__parameters"]
     rp["tyre"]["mu"] = round(best["mu"], 4)
     rp["aero"]["cla"] = round(best["cla"], 4)
     rp["aero"]["cda"] = round(best["cda"], 4)
-    rp["powertrain"]["power_max"] = round(best["power_max"], 1)
+    rp["powertrain"]["power_max"] = round(best["p_ice"] + 120e3, 1)  # C++ : pas encore de limite d'énergie ERS
+    rp["powertrain"]["p_ice"] = round(best["p_ice"], 1)
+    rp["tyre"]["mu_load_sens"] = round(best["mu_load_sens"], 4)
     rp["powertrain"]["brake_scale"] = round(best["brake_scale"], 4)
     rp["tyre"]["traction_scale"] = round(best["traction_scale"], 4)
     out = ROOT / "src/f1_dynamics/config/f1_monza_calibrated.yaml"
@@ -104,7 +124,7 @@ def main():
                 f"RMSE {rmse:.1f} km/h, tour QSS {t:.3f} s\n")
         yaml.safe_dump(cfg, f, sort_keys=False)
     json.dump(dict(before=dict(rmse=rmse0, laptime=t0), after=dict(rmse=rmse, laptime=t), params=best,
-                   key_points=rows), open(ROOT / "data/calibration.json", "w"), indent=2)
+                   key_points=rows, sectors=sector_rows), open(ROOT / "data/calibration.json", "w"), indent=2)
 
     import matplotlib
     matplotlib.use("Agg")

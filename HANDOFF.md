@@ -170,3 +170,15 @@ Sur demande d'Adim : `~/CARLA_0.9.16` (19 Go) et le client Python `carla` ont é
 On garde dans le dépôt `scripts/make_xodr.py`, `data/monza.xodr` et `scripts/carla_bridge.py` (historique, réutilisables avec un PC plus puissant).
 Le rendu 3D passe sur Unity : voir `unity/README.md` et le projet `unity/F1Twin`.
 Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqué en attente d'autorisation), installer Unity Hub et Unity 2022.3 LTS (Adim : sudo + compte).
+
+## 9. Fidélité physique (21/12, après-midi)
+- qss_laptime.py : ERS (MGU-K 120 kW, 4 MJ/tour) + sensibilité à la charge des pneus.
+- calibrate.py : calibre p_ice et mu_load_sens ; validation des temps par secteur via OpenF1.
+- Résultat : RMSE 15.1 km/h, tour 78.824 s ; secteurs S1 -0.84 s, S2 +0.66 s, S3 +0.21 s.
+- Problème ouvert : chicanes encore 18 à 32 % trop rapides. Cause probable : la trajectoire min-courbure est plus « ouverte » que celle d'un pilote, et il n'y a pas de modèle de pneu en température.
+- Semaine prochaine :
+  - trajectoire en temps minimal (CasADi) ;
+  - report de l'ERS et du load-sens dans le C++ vehicle_model ;
+  - modèle thermique des pneus ;
+  - Unity 6.3 (ouvrir F1Twin, tester l'endpoint) ;
+  - maquette 3D CC0.
