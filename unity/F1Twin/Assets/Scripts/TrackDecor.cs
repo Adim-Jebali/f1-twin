@@ -99,6 +99,8 @@ public static class TrackDecor
             }
         }
 
+        BrakeBoards(parent, C, L, R, white, dark);
+
         // Arbres du parc de Monza (maillages combinés : 2 draw calls)
         var trunks = new List<CombineInstance>();
         var crowns = new List<CombineInstance>();
@@ -117,6 +119,55 @@ public static class TrackDecor
         }
         Combined("Troncs", trunks, Mat(new Color(0.30f, 0.22f, 0.15f), null, 0.1f), parent);
         Combined("Feuillages", crowns, Mat(new Color(0.16f, 0.32f, 0.12f), NoiseTex(new Color(0.12f, 0.26f, 0.09f), new Color(0.26f, 0.44f, 0.16f), 14f, false), 0.05f), parent);
+    }
+
+    // Panneaux 150 / 100 / 50 m avant chaque zone de freinage forte de la trajectoire (raceline.csv : s,x,y,psi,kappa,v,ax)
+    static void BrakeBoards(Transform parent, Vector3[] C, Vector3[] L, Vector3[] R, Material white, Material dark)
+    {
+        var path = System.IO.Path.Combine(Application.streamingAssetsPath, "raceline.csv");
+        if (!System.IO.File.Exists(path)) return;
+        var S = new List<float>(); var P = new List<Vector3>(); var AX = new List<float>(); var V = new List<float>();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        foreach (var line in System.IO.File.ReadAllLines(path))
+        {
+            if (line.Length == 0 || !(char.IsDigit(line[0]) || line[0] == '-')) continue;
+            var c = line.Split(',');
+            S.Add(float.Parse(c[0], inv));
+            P.Add(TwinBootstrap.RosToUnity(double.Parse(c[1], inv), double.Parse(c[2], inv)));
+            V.Add(float.Parse(c[5], inv)); AX.Add(float.Parse(c[6], inv));
+        }
+        int m = S.Count;
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        for (int i = 1; i < m; i++)
+        {
+            if (!(AX[i] < -15f && AX[i - 1] >= -15f)) continue;       // début d'une zone de freinage
+            int e = i; while (e < m - 1 && AX[e] < -5f) e++;            // fin du freinage ≈ point de corde d'entrée
+            if (V[i] - V[e] < 25f) continue;                            // ignore les freinages légers
+            foreach (int d in new[] { 150, 100, 50 })
+            {
+                int k = e; while (k > 0 && S[k] > S[e] - d) k--;
+                int ci = Nearest(C, P[k]);
+                Vector3 nrm = (L[ci] - R[ci]).normalized;
+                Vector3 pos = L[ci] + nrm * 8.5f;
+                Vector3 t = (C[(ci + 1) % C.Length] - C[ci]).normalized;
+                var rot = Quaternion.LookRotation(-t);  // face au pilote
+                Box("Poteau panneau", parent, pos + Vector3.up * 0.6f, rot, new Vector3(0.12f, 1.2f, 0.12f), dark);
+                Box("Panneau " + d, parent, pos + Vector3.up * 1.7f, rot, new Vector3(1.4f, 1.0f, 0.06f), white);
+                var txt = new GameObject("Texte " + d).AddComponent<TextMesh>();
+                txt.transform.SetParent(parent);
+                txt.font = font; txt.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+                txt.text = d.ToString(); txt.fontSize = 64; txt.characterSize = 0.09f;
+                txt.anchor = TextAnchor.MiddleCenter; txt.color = Color.black;
+                txt.transform.SetPositionAndRotation(pos + Vector3.up * 1.7f - t * 0.04f, Quaternion.LookRotation(t));
+            }
+        }
+    }
+
+    static int Nearest(Vector3[] C, Vector3 p)
+    {
+        int best = 0; float bd = float.MaxValue;
+        for (int j = 0; j < C.Length; j++) { float d = (C[j] - p).sqrMagnitude; if (d < bd) { bd = d; best = j; } }
+        return best;
     }
 
     // ---------- géométrie ----------

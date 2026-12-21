@@ -34,6 +34,8 @@ public class TwinBootstrap : MonoBehaviour
     Vector3 targetPos;
     Quaternion targetRot = Quaternion.identity;
     bool hasPose;
+    Transform wheelFL, wheelFR;
+    float targetSteer, steer;
 
     public static Vector3 RosToUnity(double x, double y, double z = 0) =>
         new Vector3((float)-y, (float)z, (float)x);
@@ -55,6 +57,7 @@ public class TwinBootstrap : MonoBehaviour
         car = F1CarBuilder.Build(transform).transform;
         var first = TrackBuilder.FirstPose;
         car.SetPositionAndRotation(first.Item1, first.Item2);
+        wheelFL = car.Find("Roue AV G"); wheelFR = car.Find("Roue AV D");
 
         var cam = new GameObject("Camera poursuite").AddComponent<Camera>();
         cam.farClipPlane = 4000f;
@@ -72,6 +75,9 @@ public class TwinBootstrap : MonoBehaviour
         double psi = System.Math.Atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
         targetPos = RosToUnity(p.x, p.y);
         targetRot = Quaternion.Euler(0f, (float)(-psi * Mathf.Rad2Deg), 0f);
+        // braquage cinématique estimé : delta = atan(r L / v), empattement 3.6 m
+        double v = m.twist.twist.linear.x, r = m.twist.twist.angular.z;
+        if (System.Math.Abs(v) > 2.0) targetSteer = (float)(-System.Math.Atan(r * 3.6 / v) * Mathf.Rad2Deg);
         hasPose = true;
     }
 
@@ -82,6 +88,9 @@ public class TwinBootstrap : MonoBehaviour
         float a = 1f - Mathf.Exp(-40f * Time.deltaTime);
         car.position = Vector3.Lerp(car.position, targetPos, a);
         car.rotation = Quaternion.Slerp(car.rotation, targetRot, a);
+        steer = Mathf.Lerp(steer, Mathf.Clamp(targetSteer * 6f, -25f, 25f), a);  // x6 : rapport visuel roue (braquage réel faible à haute vitesse)
+        if (wheelFL != null) wheelFL.localRotation = Quaternion.Euler(0, steer, 90);
+        if (wheelFR != null) wheelFR.localRotation = Quaternion.Euler(0, steer, 90);
     }
 }
 
