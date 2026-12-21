@@ -1,0 +1,61 @@
+<?xml version="1.0"?>
+<!-- Monoplace F1 générique (sans marque), construite en primitives : pas de maillage externe, pas de licence.
+     Dimensions réglementaires 2025 approximatives : empattement 3,6 m, largeur 2,0 m, longueur ~5,6 m.
+     Repère base_link = centre de gravité au sol (convention du nœud f1_dynamics : lf = 1,98 m, lr = 1,62 m). -->
+<robot name="f1_car" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="lf" value="1.98"/>
+  <xacro:property name="lr" value="1.62"/>
+  <xacro:property name="track_f" value="1.60"/>
+  <xacro:property name="track_r" value="1.55"/>
+  <xacro:property name="r_wheel" value="0.36"/>
+
+  <material name="livery"><color rgba="0.05 0.10 0.35 1.0"/></material>
+  <material name="accent"><color rgba="0.95 0.10 0.10 1.0"/></material>
+  <material name="carbon"><color rgba="0.08 0.08 0.08 1.0"/></material>
+  <material name="tyre"><color rgba="0.03 0.03 0.03 1.0"/></material>
+
+  <xacro:macro name="part" params="name xyz rpy:='0 0 0' material *geom">
+    <link name="${name}">
+      <visual><origin xyz="0 0 0" rpy="${rpy}"/><geometry><xacro:insert_block name="geom"/></geometry>
+        <material name="${material}"/></visual>
+    </link>
+    <joint name="${name}_joint" type="fixed"><parent link="base_link"/><child link="${name}"/>
+      <origin xyz="${xyz}"/></joint>
+  </xacro:macro>
+
+  <xacro:macro name="wheel" params="name x y w">
+    <xacro:part name="${name}" xyz="${x} ${y} ${r_wheel}" rpy="${pi/2} 0 0" material="tyre">
+      <cylinder radius="${r_wheel}" length="${w}"/>
+    </xacro:part>
+  </xacro:macro>
+
+  <link name="base_link"/>
+
+  <!-- Monocoque, cockpit, capot moteur -->
+  <xacro:part name="monocoque" xyz="0.35 0 0.38" material="livery"><box size="2.6 0.80 0.42"/></xacro:part>
+  <xacro:part name="nose" xyz="2.15 0 0.30" material="livery"><box size="1.3 0.36 0.22"/></xacro:part>
+  <xacro:part name="sidepods" xyz="-0.15 0 0.34" material="livery"><box size="1.6 1.45 0.40"/></xacro:part>
+  <xacro:part name="engine_cover" xyz="-0.75 0 0.66" material="livery"><box size="1.5 0.45 0.38"/></xacro:part>
+  <xacro:part name="airbox" xyz="0.05 0 0.92" material="accent"><box size="0.45 0.30 0.30"/></xacro:part>
+  <xacro:part name="halo" xyz="0.55 0 0.86" material="carbon"><box size="0.60 0.08 0.06"/></xacro:part>
+  <xacro:part name="floor" xyz="0.0 0 0.08" material="carbon"><box size="4.0 1.55 0.03"/></xacro:part>
+
+  <!-- Aileron avant (2 plans + dérives) -->
+  <xacro:part name="front_wing" xyz="${lf + 0.75} 0 0.12" material="accent"><box size="0.45 1.95 0.04"/></xacro:part>
+  <xacro:part name="front_wing_flap" xyz="${lf + 0.60} 0 0.20" material="livery"><box size="0.30 1.90 0.03"/></xacro:part>
+  <xacro:part name="fw_endplate_l" xyz="${lf + 0.70} 0.97 0.16" material="carbon"><box size="0.55 0.02 0.16"/></xacro:part>
+  <xacro:part name="fw_endplate_r" xyz="${lf + 0.70} -0.97 0.16" material="carbon"><box size="0.55 0.02 0.16"/></xacro:part>
+
+  <!-- Aileron arrière (configuration basse charge Monza) -->
+  <xacro:part name="rear_wing" xyz="${-lr - 0.45} 0 0.92" material="accent"><box size="0.30 1.00 0.04"/></xacro:part>
+  <xacro:part name="rear_wing_flap" xyz="${-lr - 0.32} 0 1.00" material="livery"><box size="0.15 1.00 0.03"/></xacro:part>
+  <xacro:part name="rw_endplate_l" xyz="${-lr - 0.42} 0.51 0.80" material="carbon"><box size="0.55 0.02 0.45"/></xacro:part>
+  <xacro:part name="rw_endplate_r" xyz="${-lr - 0.42} -0.51 0.80" material="carbon"><box size="0.55 0.02 0.45"/></xacro:part>
+  <xacro:part name="rw_pylon" xyz="${-lr - 0.30} 0 0.65" material="carbon"><box size="0.15 0.05 0.50"/></xacro:part>
+
+  <!-- Roues (pneus 18 pouces, avant 305 mm, arrière 405 mm) -->
+  <xacro:wheel name="wheel_fl" x="${lf}" y="${track_f / 2}" w="0.305"/>
+  <xacro:wheel name="wheel_fr" x="${lf}" y="${-track_f / 2}" w="0.305"/>
+  <xacro:wheel name="wheel_rl" x="${-lr}" y="${track_r / 2}" w="0.405"/>
+  <xacro:wheel name="wheel_rr" x="${-lr}" y="${-track_r / 2}" w="0.405"/>
+</robot>

@@ -93,6 +93,27 @@ Résultat du test de lancement : voir section 6.
 2. Nœud `carla_sync` (C++, client LibCarla ou pont via ROS 2 natif) : CARLA synchrone, pose imposée depuis `f1_dynamics`, carte générée depuis `monza.xodr`.
 3. MPCC acados en C++ (jour 4), puis résidu MLP, imitation, SAC (jours 5–6).
 
+## 4 ter. Intégration CARLA et apparence F1 (21/12, fin d'après-midi)
+
+- `scripts/make_xodr.py` génère `data/monza.xodr` (OpenDRIVE 1.4) : 965 arcs passant exactement par la ligne centrale (continuité 0,0 cm), une voie de chaque côté aux largeurs TUM, géoréférencée sur Monza (45,6156 N, 9,2811 E) pour le GNSS.
+- `scripts/carla_bridge.py` (rclpy + API Python CARLA) fait la co-simulation :
+  - charge la carte avec `generate_opendrive_world` ;
+  - passe CARLA en synchrone à 50 Hz et place la voiture `hero` (physique CARLA désactivée) à la pose de `/odom` publiée par `f1_dynamics` ;
+  - attache 5 capteurs avec `enable_for_ros()` : LiDAR 32 canaux, caméra RGB 640×360, segmentation sémantique, GNSS, IMU ;
+  - caméra de suivi pour le spectateur.
+  - **Vérifié** : la carte se charge, la voiture suit la dynamique sur la route Monza (`get_waypoint` → sur la route).
+  - En Python par nécessité : le CARLA précompilé n'a pas de client C++ (LibCarla). Le pont ne fait que placer la pose ; la boucle temps réel reste en C++.
+- **Pour avoir les capteurs sur ROS 2, CARLA doit être lancé avec `--ros2`** (le lancement 3D actuel d'Adim ne l'a pas), et tout doit tourner en `ROS_DOMAIN_ID=0` :
+  `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only ./CarlaUE4.sh -quality-level=Low -ResX=800 -ResY=600 --ros2`
+  puis `export ROS_DOMAIN_ID=0 && python3 scripts/carla_bridge.py` et `ros2 launch f1_bringup twin.launch.py`.
+- **Limite mesurée** : avec le rendu 3D et 5 capteurs, CARLA ne tient que ~19 ticks/s, soit 0,37 × le temps réel, alors que le twin tourne en temps réel. L'affichage reste correct, mais les horodatages des capteurs prennent du retard.
+  - À faire : piloter `f1_dynamics` sur `/clock` (`use_sim_time:=true`, avec des timers ROS au lieu des wall timers), ou baisser les capteurs (LiDAR 16 canaux, caméra 320×180).
+- **Apparence F1** :
+  - CARLA précompilé ne peut pas importer de nouveau véhicule (il faudrait l'éditeur UE4 compilé depuis les sources : ~130 Go et 16 Go de RAM minimum). Dans CARLA, la voiture affichée reste donc une Mini (`vehicle.mini.cooper_s_2021`) ; seule sa pose compte.
+  - Solution retenue : **monoplace F1 générique en URDF** (`src/f1_bringup/urdf/f1_car.urdf.xacro`). Elle est faite de primitives, donc sans maillage externe ni licence, aux dimensions 2025 : empattement 3,6 m, ailerons, halo, pneus 305/405 mm.
+  - Visualisation : RViz avec caméra de poursuite et bords de piste, via `ros2 launch f1_bringup view.launch.py`, à lancer en plus de `twin.launch.py`.
+  - Option future : un maillage .dae/.stl de monoplace libre de droits (CC0) dans l'URDF, à valider par Adim (téléchargement et licence).
+
 ## 5. Prochaines étapes (version de la nuit) (dans l'ordre)
 
 1. Vérifier le test CARLA (section 6), puis `ros2 topic list` avec `--ros2` : doit voir `/clock`.

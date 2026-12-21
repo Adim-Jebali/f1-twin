@@ -1,0 +1,50 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Cell Size: 50
+      Plane Cell Count: 120
+      Reference Frame: map
+      Value: true
+    - Class: rviz_default_plugins/Path
+      Name: Bord gauche
+      Color: 255; 255; 255
+      Topic: {Value: /track/left_border, Durability Policy: Transient Local}
+      Value: true
+    - Class: rviz_default_plugins/Path
+      Name: Bord droit
+      Color: 255; 255; 255
+      Topic: {Value: /track/right_border, Durability Policy: Transient Local}
+      Value: true
+    - Class: rviz_default_plugins/Path
+      Name: Ligne centrale
+      Color: 120; 120; 120
+      Topic: {Value: /track/centerline, Durability Policy: Transient Local}
+      Value: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: F1
+      Description Source: Topic
+      Description Topic: {Value: /robot_description}
+      Value: true
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Show Names: false
+      Marker Scale: 2
+      Value: false
+  Global Options:
+    Fixed Frame: map
+    Background Color: 30; 32; 36
+    Frame Rate: 30
+  Views:
+    Current:
+      Class: rviz_default_plugins/ThirdPersonFollower
+      Target Frame: base_link
+      Distance: 18
+      Pitch: 0.35
+      Yaw: 3.14
+      Focal Point: {X: 0, Y: 0, Z: 0}
+      Name: Caméra poursuite
