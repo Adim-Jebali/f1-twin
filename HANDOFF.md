@@ -66,6 +66,8 @@ Résultat du test de lancement : voir section 6.
 - Bug corrigé pendant les tests : le frein faisait reculer la voiture à l'arrêt.
 - CdA passé de 0,90 à 1,20 : avec 750 kW, 0,90 donnait 395 km/h en pointe, ce qui n'est pas réaliste.
 
+- `scripts/qss_laptime.py` : simulation quasi statique (adhérence + appui, puissance, traînée, passes avant/arrière), lit le YAML du nœud C++, 0,7 s par tour. Résultat avec les paramètres non calibrés **sur la ligne centrale : 1:33.3**, 357 km/h en pointe, 55 km/h au minimum. L'écart avec 1:18.8 est attendu : la ligne centrale coupe mal les chicanes (la raceline du jour 3 corrigera cela), et le modèle n'est pas encore calibré. Graphique : `data/qss_speed.png`.
+
 **Blocage FastF1** : depuis fin 2026, le livetiming F1 exige un compte (`F1_USERNAME` / `F1_PASSWORD`, message explicite de fastf1 3.10). Sans compte, aucune session ne se charge (2025 comme 2024). **Adim doit créer un compte F1 gratuit et exporter ces deux variables dans son terminal**. Ensuite : `.venv/bin/python scripts/build_monza_data.py` (recalage GPS + télémétrie VER).
 
 ## 5. Prochaines étapes (dans l'ordre)
