@@ -163,3 +163,10 @@ Solutions dans l'ordre :
 1. Adim lance CARLA depuis son terminal (cela a marché), puis le pont est lancé.
 2. Fermer RViz et le navigateur pendant le chargement de la carte, puis les relancer.
 3. Mode sans rendu (`-RenderOffScreen` ou `-nullrhi`) pour les capteurs ; RViz montre la monoplace.
+
+## 8. CARLA supprimé, passage à Unity (21/12, 17 h)
+
+Sur demande d'Adim : `~/CARLA_0.9.16` (19 Go) et le client Python `carla` ont été supprimés ; il y a 32 Go libres sur `/`.
+On garde dans le dépôt `scripts/make_xodr.py`, `data/monza.xodr` et `scripts/carla_bridge.py` (historique, réutilisables avec un PC plus puissant).
+Le rendu 3D passe sur Unity : voir `unity/README.md` et le projet `unity/F1Twin`.
+Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqué en attente d'autorisation), installer Unity Hub et Unity 2022.3 LTS (Adim : sudo + compte).
