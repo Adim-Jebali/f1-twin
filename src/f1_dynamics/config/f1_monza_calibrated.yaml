@@ -1,0 +1,40 @@
+# Calibré par scripts/calibrate.py sur VER Monza 2025 Q (OpenF1) : RMSE 13.0 km/h, tour QSS 78.800 s
+f1_dynamics:
+  ros__parameters:
+    vehicle:
+      mass: 800.0
+      iz: 1100.0
+      lf: 1.98
+      lr: 1.62
+      h_cg: 0.3
+    aero:
+      rho: 1.2
+      cla: 3.3641
+      cda: 1.3186
+      balance_front: 0.42
+      drs_cda_reduction: 0.1
+    powertrain:
+      power_max: 709708.4
+      brake_bias_front: 0.58
+      c_roll: 0.012
+      brake_scale: 0.5045
+    tyre:
+      mu: 2.2918
+      B: 11.0
+      C: 1.45
+      E: 0.2
+      traction_scale: 1.4712
+    actuators:
+      max_steer: 0.35
+      max_steer_rate: 2.0
+    sim:
+      publish_rate: 100.0
+      substeps: 10
+      cmd_timeout: 0.2
+    frame_id: map
+    child_frame_id: base_link
+    initial:
+      x: 0.0
+      y: 0.0
+      psi: 0.0
+      vx: 0.0

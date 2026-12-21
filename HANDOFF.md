@@ -70,7 +70,30 @@ Résultat du test de lancement : voir section 6.
 
 **Blocage FastF1** : depuis fin 2026, le livetiming F1 exige un compte (`F1_USERNAME` / `F1_PASSWORD`, message explicite de fastf1 3.10). Sans compte, aucune session ne se charge (2025 comme 2024). **Adim doit créer un compte F1 gratuit et exporter ces deux variables dans son terminal**. Ensuite : `.venv/bin/python scripts/build_monza_data.py` (recalage GPS + télémétrie VER).
 
-## 5. Prochaines étapes (dans l'ordre)
+
+## 4 bis. Fait le 21/12 après-midi
+
+- **Télémétrie réelle sans compte F1** : `scripts/fetch_openf1.py` (API publique OpenF1, session 9908, pilote 1). Tour 17, **78,792 s**, 304 échantillons car_data et 311 de position (~3,7 Hz), écrits dans `data/ver_monza_2025_q.csv`. FastF1 n'est plus nécessaire.
+- **Fidélité de la piste validée** : recalage ICP de la piste TUM sur le GPS du tour réel, écart moyen **1,60 m** et max 4,13 m (objectif du plan : < 5 m). Longueur 5 789 m (−0,07 %).
+- **Raceline à courbure minimale** : `scripts/raceline.py` (QP itératif type TUM, L-BFGS-B borné, marge 1,2 m) → `data/raceline.csv` (s, x, y, psi, kappa, v, ax), recopiée dans `src/f1_track/data/`. 5 765 m. QSS non calibré : 1:25.8 sur la raceline, 1:34.6 sur la ligne centrale.
+- **Calibration du twin (IA n°1)** : `scripts/calibrate.py` (Optuna TPE multivarié, 500 essais en ~15 s). Coût = RMSE vitesse + 2 × |écart de temps|, sur la distance recalée par le GPS. Résultat : **RMSE 30,6 → 13,0 km/h, tour QSS 78,80 s** (réel 78,792). Paramètres : µ 2,29, ClA 3,36, CdA 1,32, P 710 kW, brake_scale 0,50, traction_scale 1,47. Ils sont écrits dans `config/f1_monza_calibrated.yaml`, que le launch utilise par défaut. Graphique : `data/calibration.png`. Vitesse de pointe −2 %, Lesmo/Ascari −3 %.
+- **Limites, à dire honnêtement dans le rapport** :
+  - µ est en butée haute et brake_scale en butée basse : la calibration compense en partie une erreur par une autre (risque cité dans le plan).
+  - Causes probables : les chicanes de la raceline TUM sont plus « ouvertes » que la trajectoire réelle (twin +17 à +30 % au minimum de vitesse des chicanes), et OpenF1 à 3,7 Hz lisse les freinages.
+  - Pistes d'amélioration : ajouter les vibreurs/largeurs réelles aux chicanes, séparer µ longitudinal et latéral par essieu, raceline à temps minimal (CasADi/IPOPT) au lieu de courbure minimale.
+- **Modèle C++ aligné** sur les deux nouveaux paramètres (`powertrain.brake_scale`, `tyre.traction_scale`).
+- **Nouveau paquet `f1_control` (C++)** :
+  - bibliothèque `pure_pursuit` : latéral pure pursuit, longitudinal feedforward ax + PI avec anticipation de 0,6 s ;
+  - nœud `controller_node` : 100 Hz, chronométrage des tours sur `lap_time`, comptage des sorties de piste via `frenet_pose`, YAML `config/pure_pursuit.yaml`.
+- Le launch `ros2 launch f1_bringup twin.launch.py` démarre maintenant piste + dynamique calibrée + contrôleur (option `controller:=false`).
+- **Test en boucle fermée** (`test_closed_loop`, sans ROS) : un tour complet à 90 % du profil en **91,8 s**, écart moyen 1,0 m et max 3,3 m à la raceline. Gains réglés par balayage (lookahead 5 m + 0,15 s × v, gain de braquage 25). **16 tests OK.**
+
+### Prochaines étapes conseillées
+1. Raceline à temps minimal (CasADi + IPOPT, modèle complet) pour remplacer la courbure minimale.
+2. Nœud `carla_sync` (C++, client LibCarla ou pont via ROS 2 natif) : CARLA synchrone, pose imposée depuis `f1_dynamics`, carte générée depuis `monza.xodr`.
+3. MPCC acados en C++ (jour 4), puis résidu MLP, imitation, SAC (jours 5–6).
+
+## 5. Prochaines étapes (version de la nuit) (dans l'ordre)
 
 1. Vérifier le test CARLA (section 6), puis `ros2 topic list` avec `--ros2` : doit voir `/clock`.
 2. Résoudre FastF1, lancer `python3 scripts/build_monza_data.py`, contrôler : longueur 5 793 m ± 0,5 %, écart GPS moyen < 5 m.
@@ -87,7 +110,10 @@ Résultat du test de lancement : voir section 6.
 - **ROS 2 natif : OK, mais sur le domaine 0.** On voit `/clock`, `/carla/hero/vehicle_control_cmd` et `/carla/hero/ackermann_control_cmd`. **Attention : le `.bashrc` d'Adim fixe `ROS_DOMAIN_ID=30`, alors que CARLA publie sur le domaine 0.** Il faut lancer les nœuds avec `ROS_DOMAIN_ID=0` quand ils parlent à CARLA, ou choisir un seul domaine pour tout le projet.
 - Commande qui marche aujourd'hui : `cd ~/CARLA_0.9.16 && ./CarlaUE4.sh -nullrhi -nosound --ros2`
 
-**Pour avoir l'affichage 3D (nécessite sudo, donc Adim) :**
+**Mise à jour 21/12 après-midi : CARLA tourne en 3D sur le PC d'Adim.** Ce qui a marché (fait par Adim) : swap de 8 Go ajouté (`/swapfile2`), `vm.overcommit_memory=1`, et lancement forcé sur la RTX (le portable démarrait sur la puce intégrée) :
+`cd ~/CARLA_0.9.16 && __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only ./CarlaUE4.sh -quality-level=Low -ResX=800 -ResY=600`
+
+Recommandations initiales (historique) :
 1. Ajouter 8 Go de swap, comme le prévoit le plan :
    `sudo fallocate -l 8G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2`
 2. Fermer les applications gourmandes (navigateur) avant de lancer CARLA.

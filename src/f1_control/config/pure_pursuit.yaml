@@ -1,0 +1,9 @@
+controller:
+  ros__parameters:
+    rate: 100.0
+    raceline_csv: raceline.csv
+    wheelbase: 3.6
+    pure_pursuit: {lookahead_min: 5.0, lookahead_gain: 0.15, steer_gain: 25.0}
+    actuators: {max_steer: 0.35, max_steer_rate: 2.0}
+    speed: {scale: 0.9, kp: 0.08, ki: 0.02, ax_ff_gain: 0.025, brake_preview: 0.6}
+    monitor: {off_track_ey: 7.0}

@@ -36,6 +36,8 @@ public:
     p.power_max = declare_parameter("powertrain.power_max", p.power_max);
     p.brake_bias_front = declare_parameter("powertrain.brake_bias_front", p.brake_bias_front);
     p.c_roll = declare_parameter("powertrain.c_roll", p.c_roll);
+    p.brake_scale = declare_parameter("powertrain.brake_scale", p.brake_scale);
+    p.traction_scale = declare_parameter("tyre.traction_scale", p.traction_scale);
     p.mu = declare_parameter("tyre.mu", p.mu);
     p.pac_b = declare_parameter("tyre.B", p.pac_b);
     p.pac_c = declare_parameter("tyre.C", p.pac_c);

@@ -42,11 +42,11 @@ State VehicleModel::derivatives(const State & s, const Input & u, Forces * out) 
   double fx_f = 0.0, fx_r = 0.0;
   if (tb >= 0.0) {
     const double v_eff = std::max(std::abs(vx), 5.0);
-    fx_r = std::min(tb * p_.power_max / v_eff, p_.mu * fz_r);
+    fx_r = std::min(tb * p_.power_max / v_eff, p_.traction_scale * p_.mu * fz_r);
   } else {
     // Freinage max à la limite d'adhérence ; s'oppose à la vitesse et s'annule à l'arrêt
     // (tanh évite de faire reculer la voiture quand on freine à vx = 0).
-    const double f_brake = -tb * p_.mu * fz_total * std::tanh(vx / 0.5);
+    const double f_brake = -tb * p_.brake_scale * p_.mu * fz_total * std::tanh(vx / 0.5);
     fx_f = -f_brake * p_.brake_bias_front;
     fx_r = -f_brake * (1.0 - p_.brake_bias_front);
   }
@@ -55,7 +55,7 @@ State VehicleModel::derivatives(const State & s, const Input & u, Forces * out) 
   fz_f = std::max(fz_f - dfz, 0.0);
   fz_r = std::max(fz_r + dfz, 0.0);
   fx_f = std::clamp(fx_f, -p_.mu * fz_f, p_.mu * fz_f);
-  fx_r = std::clamp(fx_r, -p_.mu * fz_r, p_.mu * fz_r);
+  fx_r = std::clamp(fx_r, -p_.traction_scale * p_.mu * fz_r, p_.traction_scale * p_.mu * fz_r);
 
   // Dérives et forces latérales, ellipse d'adhérence
   const double vx_s = std::max(std::abs(vx), p_.v_min_slip) * (vx >= 0.0 ? 1.0 : -1.0);
@@ -64,7 +64,7 @@ State VehicleModel::derivatives(const State & s, const Input & u, Forces * out) 
   auto lat_capacity = [this](double fx, double fz) {
       const double fmax = p_.mu * fz;
       if (fmax <= 1e-6) {return 0.0;}
-      const double k = std::clamp(fx / fmax, -1.0, 1.0);
+      const double k = std::clamp(fx / (p_.traction_scale * fmax), -1.0, 1.0);
       return fmax * std::sqrt(1.0 - k * k);
     };
   const double fy_f = lat_capacity(fx_f, fz_f) * pacejka(alpha_f);

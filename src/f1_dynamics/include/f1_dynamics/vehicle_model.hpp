@@ -26,11 +26,13 @@ struct VehicleParams
   double power_max{750e3};     // [W]
   double brake_bias_front{0.58};
   double c_roll{0.012};        // résistance au roulement
+  double brake_scale{1.0};     // part de l'adhérence utilisable au freinage (calibrée)
   // Pneus (Pacejka simplifiée, même forme avant/arrière)
   double mu{1.7};
   double pac_b{11.0};
   double pac_c{1.45};
   double pac_e{0.2};
+  double traction_scale{1.0};  // adhérence longitudinale en traction / mu (calibrée)
   // Actionneurs
   double max_steer{0.35};      // braquage roue max [rad]
   double max_steer_rate{2.0};  // [rad/s]

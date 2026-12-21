@@ -29,6 +29,8 @@ class Car:
     lf: float = 1.98
     lr: float = 1.62
     aero_balance_front: float = 0.42
+    brake_scale: float = 1.0      # part de l'adhérence utilisable au freinage
+    traction_scale: float = 1.0   # adhérence longitudinale en traction / adhérence latérale
 
     @classmethod
     def from_yaml(cls, path):
@@ -36,7 +38,9 @@ class Car:
         return cls(mass=p["vehicle"]["mass"], rho=p["aero"]["rho"], cla=p["aero"]["cla"],
                    cda=p["aero"]["cda"], power_max=p["powertrain"]["power_max"], mu=p["tyre"]["mu"],
                    c_roll=p["powertrain"]["c_roll"], lf=p["vehicle"]["lf"], lr=p["vehicle"]["lr"],
-                   aero_balance_front=p["aero"]["balance_front"])
+                   aero_balance_front=p["aero"]["balance_front"],
+                   brake_scale=p["powertrain"].get("brake_scale", 1.0),
+                   traction_scale=p["tyre"].get("traction_scale", 1.0))
 
 
 def smooth_curvature(kappa, ds, window_m=20.0):
@@ -62,9 +66,9 @@ def qss(car: Car, s, kappa, v_start=None):
         drag = 0.5 * car.rho * car.cda * v * v + car.c_roll * fz
         if sign > 0:   # accélération : adhérence arrière + puissance
             fz_r = car.mass * G * car.lf / (car.lf + car.lr) + 0.5 * car.rho * car.cla * v * v * (1 - car.aero_balance_front)
-            fx = min(car.power_max / max(v, 5.0), fx_grip * fz_r / fz)
+            fx = min(car.power_max / max(v, 5.0), car.traction_scale * fx_grip * fz_r / fz)
             return (fx - drag) / car.mass
-        return (fx_grip + drag) / car.mass  # décélération disponible
+        return (car.brake_scale * fx_grip + drag) / car.mass  # décélération disponible
 
     n = len(s)
     v = v_lat.copy()
