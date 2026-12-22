@@ -24,7 +24,10 @@ rho, cla, cda, bal = P["aero"]["rho"], P["aero"]["cla"], P["aero"]["cda"], P["ae
 Pmax, bias, croll, bsc = (P["powertrain"][k] for k in ("power_max", "brake_bias_front", "c_roll", "brake_scale"))
 mu, B, Cc, E, tsc = (P["tyre"][k] for k in ("mu", "B", "C", "E", "traction_scale"))
 dmax, drate = P["actuators"]["max_steer"], P["actuators"]["max_steer_rate"]
+MU_MARGIN = float(__import__("os").environ.get("MU_MARGIN", 0.95))
+mu = mu * MU_MARGIN   # marge d'adhérence du modèle de prédiction (comme l'OCP)
 G = 9.81; N, DT, MARGIN = 40, 0.05, 1.2
+import os; TMAX = float(os.environ.get("TMAX", 120))
 
 rl = pd.read_csv(LINE); tr = pd.read_csv(ROOT / "data/monza.csv"); Ltot = rl.s.iloc[-1] + np.hypot(
     rl.x.iloc[0] - rl.x.iloc[-1], rl.y.iloc[0] - rl.y.iloc[-1])
@@ -33,6 +36,8 @@ ci = np.array([np.argmin((tr.x - x) ** 2 + (tr.y - y) ** 2) for x, y in zip(rl.x
 cpsi = np.arctan2(np.gradient(tr.y), np.gradient(tr.x))[ci]
 d = -np.sin(cpsi) * (rl.x.values - tr.x.values[ci]) + np.cos(cpsi) * (rl.y.values - tr.y.values[ci])
 nl, nr = tr.w_left.to_numpy()[ci] - d - MARGIN, tr.w_right.to_numpy()[ci] + d - MARGIN
+# le simulateur déclare une sortie à |ey| > 6 m de la ligne : couloir borné à 4,5 m de part et d'autre
+nl, nr = np.clip(nl, 0.5, 4.5), np.clip(nr, 0.5, 4.5)
 s2 = np.r_[rl.s, rl.s + Ltot]
 kap_f = ca.interpolant("k", "linear", [s2], np.r_[rl.kappa, rl.kappa])
 nl_f = ca.interpolant("nl", "linear", [s2], np.r_[nl, nl]); nr_f = ca.interpolant("nr", "linear", [s2], np.r_[nr, nr])
@@ -74,7 +79,7 @@ for k in range(N):
 opti.subject_to(opti.bounded(-drate, U[0, :], drate)); opti.subject_to(opti.bounded(-1, U[1, :], 1))
 opti.subject_to(opti.bounded(-dmax, X[6, :], dmax)); opti.subject_to(X[3, :] >= 10)
 opti.minimize(J)
-opti.solver("ipopt", {"print_time": 0, "ipopt.print_level": 0, "ipopt.max_iter": 60, "ipopt.tol": 1e-4,
+opti.solver("ipopt", {"expand": True, "print_time": 0, "ipopt.sb": "yes", "ipopt.print_level": 0, "ipopt.max_iter": 60, "ipopt.tol": 1e-4,
                       "ipopt.warm_start_init_point": "yes", "ipopt.mu_init": 1e-3})
 
 
@@ -91,7 +96,7 @@ def run(pert=(1, 1, 1, 1, 0, 0), verbose=True):
     for f in ("f1g_perturb", "f1g_state"):
         getattr(env.lib, f).argtypes = [C.c_void_p, C.POINTER(C.c_double)]
     env.lib.f1g_perturb(env.h, (C.c_double * 6)(*pert)); env.reset(s0=0.0)
-    st = (C.c_double * 7)(); hint = 0; Xw = Uw = None; tsolve = []; eymax = 0
+    st = (C.c_double * 7)(); hint = 0; Xw = Uw = None; tsolve = []; eymax = 0; fails = 0
     while True:
         env.lib.f1g_state(env.h, st); xf, hint = frenet(np.array(st[:]), hint)
         if Xw is not None and xf[0] < Xw[0, 0] - Ltot / 2:
@@ -102,19 +107,19 @@ def run(pert=(1, 1, 1, 1, 0, 0), verbose=True):
         t0 = time.perf_counter()
         try:
             sol = opti.solve(); Xs, Us = sol.value(X), sol.value(U)
-        except RuntimeError:
-            Xs, Us = opti.debug.value(X), opti.debug.value(U)
+        except RuntimeError:   # échec : on garde le plan précédent décalé (repli sûr), freinage léger
+            Xs, Us = np.c_[xf[:, None], Xw[:, 1:]], Uw.copy(); Us[1, 0] = min(Us[1, 0], -0.2); fails += 1
         tsolve.append(time.perf_counter() - t0)
         Xw = np.c_[Xs[:, 1:], Xs[:, -1:]]; Uw = np.c_[Us[:, 1:], Us[:, -1:]]
         if Xs[0, 0] >= Ltot and xf[0] >= Ltot:
             Xw[0] -= Ltot
         for _ in range(5):
             _, _, done, i = env.step(np.array([Us[0, 0] / drate, Us[1, 0]], np.float32)); eymax = max(eymax, abs(i["ey"]))
-            if done or i["lap_time"] > 0 or i["t"] > 120:
+            if done or i["lap_time"] > 0 or i["t"] > TMAX:
                 res = (i["lap_time"] if i["lap_time"] > 0 else None, i["progress"], eymax, np.mean(tsolve), np.max(tsolve))
                 if verbose:
                     print(f"tour {res[0]} | progression {res[1]:.0f} m | |ey| max {res[2]:.2f} m | "
-                          f"résolution moyenne {1e3 * res[3]:.0f} ms, max {1e3 * res[4]:.0f} ms", flush=True)
+                          f"échecs {fails}, résolution moyenne {1e3 * res[3]:.0f} ms, max {1e3 * res[4]:.0f} ms", flush=True)
                 return res
 
 
