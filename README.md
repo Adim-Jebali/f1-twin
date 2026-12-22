@@ -59,6 +59,14 @@ source /opt/ros/humble/setup.bash
 colcon build --base-paths src && colcon test --base-paths src
 ```
 
+### Avec Docker (partie ROS 2, sans Unity)
+
+```bash
+docker build -t f1-twin .
+docker run --rm f1-twin colcon test --base-paths src     # tests
+docker run --rm -it --net=host f1-twin                    # jumeau headless ; Unity se connecte depuis l'hôte
+```
+
 ## Lancer le jumeau
 
 ```bash

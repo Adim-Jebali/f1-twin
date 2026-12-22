@@ -620,3 +620,4 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - l'adaptation par zone rattrape 1 s sur les profils fixes une fois apprise, mais elle n'est pas sûre pendant l'apprentissage ;
   - prochaine étape (phase 2) : apprentissage de l'écart de modèle (GP sur les résidus de dynamique, type BayesRace) avec estimation de mu, pour adapter le modèle du MPC et non plus seulement la vitesse visée.
 - **Règle d'exploitation** : n'arrêter que les PID que j'ai lancés, jamais `pkill -f` par nom de nœud. Le fil du dashboard fait tourner ses propres jumeaux.
+- Dockerfile + .dockerignore (ros:humble, ONNX Runtime, build Release, jumeau headless). **Non testé ici : Docker n'est pas installé sur le PC.** Section Docker ajoutée au README.

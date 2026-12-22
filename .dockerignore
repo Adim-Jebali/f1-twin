@@ -1,0 +1,9 @@
+build/
+install/
+log/
+log_run/
+.venv/
+unity/
+data/
+cache/
+third_party/

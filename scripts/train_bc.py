@@ -87,10 +87,20 @@ def main():
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     rng = np.random.default_rng(0)
-    env = F1Env()
+    import ctypes as C
+    import os
+    import yaml
+    from f1_gym import vehicle_params
+    line = os.environ.get("LINE"); prm = os.environ.get("PARAMS"); mode = os.environ.get("MODE")
+    env = F1Env(raceline=line, params=vehicle_params(prm)) if line else F1Env()
+    if mode:   # expert = profil MPC du contrôleur (ex. mpc_robust)
+        v = yaml.safe_load(open(ROOT / "src/f1_control/config/controller_mpc.yaml"))["controller"]["ros__parameters"]["modes"][mode]
+        env.lib.f1g_set_mpc.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
+        env.lib.f1g_set_mpc(env.h, (C.c_double * 11)(*v))
     t0 = time.time()
     O, A = collect(env, a.episodes, a.steps, a.sigma, rng)
     print(f"démonstrations MPC (DART σ={a.sigma}) : {len(O)} paires en {time.time() - t0:.0f} s")
+    import os
     out = ROOT / "models"
     out.mkdir(exist_ok=True)
 
@@ -105,10 +115,10 @@ def main():
         fit(pol, O, A, w, dev, a.epochs if it == 0 else a.epochs // 2, env)
     np.savez_compressed(out / "bc_dataset.npz", obs=O, act=A)
     pol.eval().cpu()
-    torch.save(pol.state_dict(), out / "policy_bc.pt")
-    torch.onnx.export(pol, torch.zeros(1, 36), out / "policy_bc.onnx", input_names=["obs"], output_names=["action"],
+    torch.save(pol.state_dict(), out / (os.environ.get("OUT", "policy_bc") + ".pt"))
+    torch.onnx.export(pol, torch.zeros(1, 36), out / (os.environ.get("OUT", "policy_bc") + ".onnx"), input_names=["obs"], output_names=["action"],
                       opset_version=17)
-    print("->", out / "policy_bc.onnx")
+    print("->", out / (os.environ.get("OUT", "policy_bc") + ".onnx"))
 
 
 def fit(pol, O, A, w, dev, epochs, env):
