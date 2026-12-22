@@ -5,6 +5,7 @@ OpenF1 : car_data ~3,7 Hz (vitesse, régime, rapport, throttle, brake, drs) et l
 Sortie : data/ver_monza_2025_q.csv (s, v_kmh, throttle, brake, gear, rpm, drs, x, y, t), même format que FastF1.
 """
 import json
+import os
 import pathlib
 import urllib.request
 from datetime import datetime, timedelta
@@ -15,7 +16,9 @@ import pandas as pd
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 API = "https://api.openf1.org/v1"
 SESSION_KEY = 9908   # Monza 2025, qualifications
-DRIVER = 1           # Verstappen
+DRIVER = int(os.environ.get("DRIVER", 1))   # 1 Verstappen, 4 Norris, 81 Piastri, 16 Leclerc
+RANK = int(os.environ.get("RANK", 0))       # 0 = meilleur tour, 1 = 2e meilleur…
+OUT = os.environ.get("OUT", "data/ver_monza_2025_q.csv")
 
 
 def get(endpoint, **q):
@@ -27,10 +30,10 @@ def get(endpoint, **q):
 def main():
     laps = get("laps", session_key=SESSION_KEY, driver_number=DRIVER)
     laps = laps.dropna(subset=["lap_duration"])
-    best = laps.loc[laps.lap_duration.idxmin()]
+    best = laps.sort_values("lap_duration").iloc[RANK]
     t0 = datetime.fromisoformat(best.date_start)
     t1 = t0 + timedelta(seconds=float(best.lap_duration))
-    print(f"Meilleur tour VER : tour {best.lap_number}, {best.lap_duration:.3f} s, départ {t0}")
+    print(f"Pilote {DRIVER}, rang {RANK} : tour {best.lap_number}, {best.lap_duration:.3f} s, départ {t0}")
 
     rng = dict(session_key=SESSION_KEY, driver_number=DRIVER)
     # marge de 2 s de chaque côté pour l'interpolation
@@ -54,7 +57,7 @@ def main():
     v = out.v_kmh.to_numpy() / 3.6
     out["s"] = np.r_[0.0, np.cumsum(0.5 * (v[1:] + v[:-1]) * np.diff(t))]
     out = out[["s", "v_kmh", "throttle", "brake", "gear", "rpm", "drs", "x", "y", "t"]]
-    out.to_csv(ROOT / "data/ver_monza_2025_q.csv", index=False, float_format="%.3f")
+    out.to_csv(ROOT / OUT, index=False, float_format="%.3f")
     print(f"{len(car)} échantillons car_data, {len(loc)} location ; distance intégrée {out.s.iloc[-1]:.0f} m ; "
           f"v max {out.v_kmh.max():.0f} km/h, v min {out.v_kmh.min():.0f} km/h")
 

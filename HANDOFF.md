@@ -470,3 +470,24 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 - Conséquence : NVML mismatch, Unity ne démarre plus (« Failed to initialize unity graphics ») et CUDA est indisponible.
 - Remède : **redémarrage du PC** (à faire par Adim).
 - Pendant ce temps, travailler sur ce qui tourne sur CPU : robustesse et validation.
+
+## 28. Robustesse (scripts/robustness.py, métriques Learn-to-Race)
+- libf1_gym : `f1g_perturb` perturbe le véhicule simulé seul (mu, masse, CdA, ClA, vent) ; le MPC garde son modèle nominal.
+  - Vent réel ajouté à vehicle_model : vitesse air = vx − projection du vent ; défaut 0, donc rien ne change pour le jumeau.
+  - Bug corrigé : les perturbations se cumulaient.
+- **Constat : le réglage du 1:18,30 est sur-ajusté.**
+  - Il sort de piste avec adhérence −5 %, masse +25 kg, appui −5 % ou vent 5 m/s (Rettifilo surtout).
+  - Monte-Carlo : 2 tours complets sur 40.
+  - Réglage sauvegardé dans data/controller_mpc_fragile_7830.yaml.
+- Correctif en cours : `tune_hybrid.py --robust`, objectif pire cas sur 9 véhicules perturbés (log_run/tune_robust.log).
+
+## 29. Validation indépendante (scripts/validate_model.py, docs/validation_independante.md)
+- Tours non utilisés pour le calage (OpenF1) : VER 2e tour 78,923, NOR 78,869, LEC 79,007.
+  - `fetch_openf1.py` accepte maintenant DRIVER, RANK et OUT.
+- Écarts de V min (modèle − pilote) : **même motif sur les 4 tours**.
+  - Rettifilo −14/−16, Lesmo 2 −20/−25, Parabolica +11/+14 ; les autres virages à ±5 km/h.
+  - La dispersion entre pilotes (≤ 5 km/h) est plus petite que l'écart modèle–pilote. Le modèle n'est donc pas sur-ajusté au tour de VER, mais il a un biais structurel par virage (ligne et transitoires).
+  - RMSE vitesse 15-21 km/h.
+- **La séparation mu / ClA n'est pas identifiable** par la régression à 6 virages (LEC donne mu 8,9 et ClA négatif).
+  - Seule CdA est stable (1,20-1,22).
+  - À faire : fixer ClA sur une valeur publiée (configuration Monza à faible appui) et ajuster mu seul ; ou ajuster sur toute la trace par OCP.

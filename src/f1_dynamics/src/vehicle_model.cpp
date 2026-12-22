@@ -22,14 +22,16 @@ double VehicleModel::pacejka(double alpha) const
 State VehicleModel::derivatives(const State & s, const Input & u, Forces * out) const
 {
   const double vx = s[VX], vy = s[VY], r = s[R], delta = s[DELTA], psi = s[PSI];
-  const double v2 = vx * vx + vy * vy;
   const double L = p_.lf + p_.lr;
   const double tb = std::clamp(u.throttle_brake, -1.0, 1.0);
 
   // Aéro
-  const double downforce = 0.5 * p_.rho * p_.cla * v2;
+  // vitesse air longitudinale : le vent de face augmente traînée et appui, le vent arrière les réduit
+  const double va = vx - (p_.wind_x * std::cos(psi) + p_.wind_y * std::sin(psi));
+  const double v2a = va * va + vy * vy;
+  const double downforce = 0.5 * p_.rho * p_.cla * v2a;
   const double cda = p_.cda * (u.drs ? (1.0 - p_.drs_cda_reduction) : 1.0);
-  const double f_drag = 0.5 * p_.rho * cda * v2 * (vx >= 0.0 ? 1.0 : -1.0);
+  const double f_drag = 0.5 * p_.rho * cda * v2a * (va >= 0.0 ? 1.0 : -1.0);
 
   // Charges statiques + aéro ; le transfert longitudinal utilise ax de l'itération précédente
   // approximé ici par la commande (évite une boucle algébrique), borné à [-5g, 2g].

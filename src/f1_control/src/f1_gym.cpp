@@ -16,6 +16,7 @@ struct Env
 {
   f1_control::Raceline line;
   f1_dynamics::VehicleModel model;
+  f1_dynamics::VehicleParams nominal;
   f1_control::MpcParams mp;
   std::unique_ptr<f1_control::Mpc> mpc;
   f1_dynamics::State s{};
@@ -25,7 +26,7 @@ struct Env
   bool passed_half{false};
   std::mt19937 rng{0};
   Env(const char * csv, const f1_dynamics::VehicleParams & vp)
-  : line(f1_control::Raceline::from_csv(csv)), model(vp) {}
+  : line(f1_control::Raceline::from_csv(csv)), model(vp), nominal(vp) {}
 };
 
 f1_control::VehicleSnapshot snap(const f1_dynamics::State & s)
@@ -57,6 +58,16 @@ void f1g_set_mpc(void * h, const double * p)
   e->mp.stiffness_scale = p[4];
   for (int k = 0; k < 6; ++k) {e->mp.zone_scale[k] = p[5 + k];}
   e->mpc = std::make_unique<f1_control::Mpc>(e->line, e->mp);
+}
+
+// perturbation du véhicule simulé seulement (le MPC garde son modèle nominal) : robustesse
+// p = [échelle mu, échelle masse, échelle CdA, échelle ClA, vent x, vent y]
+void f1g_perturb(void * h, const double * p)
+{
+  auto * e = static_cast<Env *>(h);
+  auto vp = e->nominal;  // toujours relatif au véhicule nominal (pas de cumul)
+  vp.mu *= p[0]; vp.mass *= p[1]; vp.cda *= p[2]; vp.cla *= p[3]; vp.wind_x = p[4]; vp.wind_y = p[5];
+  e->model = f1_dynamics::VehicleModel(vp);
 }
 
 void f1g_destroy(void * h) {delete static_cast<Env *>(h);}

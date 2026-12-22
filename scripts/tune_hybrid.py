@@ -17,8 +17,14 @@ from f1_gym import F1Env, ROOT, vehicle_params  # noqa: E402
 LINE = ROOT / "src/f1_track/data/raceline_mintime_unified96.csv"
 
 
-def lap(env, p, s0=0.0, ey0=0.0, epsi0=0.0, max_t=110.0):
+PERTURB = [(1, 1, 1, 1, 0, 0)]
+ROBUST = [(1, 1, 1, 1, 0, 0), (0.95, 1, 1, 1, 0, 0), (1, 1.04, 1, 1, 0, 0), (1, 1, 1, 0.95, 0, 0),
+          (1, 1, 1.05, 1, 0, 0), (1, 1, 1, 1, 0, 5), (1, 1, 1, 1, 0, -5), (1, 1, 1, 1, 5, 0), (1, 1, 1, 1, -5, 0)]
+
+
+def lap(env, p, s0=0.0, ey0=0.0, epsi0=0.0, max_t=110.0, pert=(1, 1, 1, 1, 0, 0)):
     env.lib.f1g_set_mpc(env.h, (C.c_double * 11)(*p))
+    env.lib.f1g_perturb(env.h, (C.c_double * 6)(*pert))
     env.reset(s0=s0, ey0=ey0, epsi0=epsi0)
     worst = 0.0
     while True:
@@ -32,19 +38,33 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--trials", type=int, default=250)
     ap.add_argument("--line", default=str(LINE))
+    ap.add_argument("--robust", action="store_true")
     ap.add_argument("--params", default=str(ROOT / "src/f1_dynamics/config/f1_monza_mintime.yaml"))
     a = ap.parse_args()
     env = F1Env(raceline=a.line, params=vehicle_params(a.params))
     env.lib.f1g_set_mpc.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
+    env.lib.f1g_perturb.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
     base = [0.9, 6.0, 4.0, 0.2, 0.8] + [1.0] * 6
     t0, w0 = lap(env, base)
     print(f"MPC actuel : tour {t0:.3f} s, |ey| max {w0:.2f} m")
 
     def objective(tr):
-        p = [tr.suggest_float("friction_margin", 0.85, 1.0), tr.suggest_float("q_ey", 1.0, 12.0, log=True),
+        p = [tr.suggest_float("friction_margin", 0.80 if a.robust else 0.85, 1.0), tr.suggest_float("q_ey", 1.0, 12.0, log=True),
              tr.suggest_float("accel_gain", 1.0, 8.0), tr.suggest_float("brake_preview", 0.1, 0.4),
              tr.suggest_float("stiffness_scale", 0.6, 1.0)] + \
-            [tr.suggest_float(f"zone{k}", 0.97, 1.04) for k in range(6)]
+            [tr.suggest_float(f"zone{k}", 0.90 if a.robust else 0.97, 1.04) for k in range(6)]
+        if a.robust:   # pire cas sur un ensemble de véhicules perturbés (adhérence, masse, appui, traînée, vent)
+            worst_t, fails = 0.0, 0
+            for k, pert in enumerate(ROBUST):
+                t, w = lap(env, p, pert=pert)
+                if t is None or w > 3.0:
+                    fails += 1
+                else:
+                    worst_t = max(worst_t, t)
+                if k == 0 and fails:
+                    return 300.0
+                tr.report(fails, k)
+            return 200.0 + 10 * fails if fails else worst_t
         t, w = lap(env, p)
         if t is None or w > 2.5:
             return 200.0 + (w if t is None else 0)
@@ -57,6 +77,8 @@ def main():
     study = optuna.create_study(sampler=optuna.samplers.TPESampler(seed=0))
     study.enqueue_trial(dict(friction_margin=0.9, q_ey=6.0, accel_gain=4.0, brake_preview=0.2, stiffness_scale=0.8,
                              **{f"zone{k}": 1.0 for k in range(6)}))
+    study.enqueue_trial(dict(friction_margin=0.88, q_ey=6.0, accel_gain=4.0, brake_preview=0.25, stiffness_scale=0.7,
+                             **{f"zone{k}": 0.96 for k in range(6)}))
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     study.optimize(objective, n_trials=a.trials, show_progress_bar=False)
     b = study.best_params

@@ -11,6 +11,7 @@ namespace f1_dynamics
 struct VehicleParams
 {
   // Châssis
+  double wind_x{0.0}, wind_y{0.0};  // vent dans le repère monde [m/s] (vitesse de l'air), 0 par défaut
   double mass{800.0};          // [kg], minimum réglementaire 2025 pilote compris
   double iz{1100.0};           // inertie de lacet [kg m^2] (à identifier)
   double lf{1.98};             // CG -> essieu avant [m]
