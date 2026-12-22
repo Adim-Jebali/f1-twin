@@ -14,15 +14,16 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
-from f1_gym import F1Env, ROOT  # noqa: E402
+from f1_gym import F1Env, ROOT, vehicle_params  # noqa: E402
 
 REAL = np.array([26.262, 26.483, 26.047])
-LINE = ROOT / "src/f1_track/data/raceline_mintime_unified96.csv"
+LINE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "src/f1_track/data/raceline_mintime_unified96.csv"
+PARAMS = sys.argv[2] if len(sys.argv) > 2 else ROOT / "src/f1_dynamics/config/f1_monza_mintime.yaml"
 
 cfg = yaml.safe_load(open(ROOT / "src/f1_control/config/controller_mpc.yaml"))["controller"]["ros__parameters"]["mpc"]
 p = [cfg["friction_margin"], cfg["q_ey"], cfg["accel_gain"], cfg["brake_preview"], cfg["stiffness_scale"]] + \
     list(cfg["zone_scale"])
-env = F1Env(raceline=LINE)
+env = F1Env(raceline=LINE, params=vehicle_params(PARAMS))
 env.lib.f1g_set_mpc.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
 env.lib.f1g_set_mpc(env.h, (C.c_double * 11)(*p))
 line = pd.read_csv(LINE)

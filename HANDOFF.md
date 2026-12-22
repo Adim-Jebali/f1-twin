@@ -447,3 +447,7 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   2. twin.launch dyn_params:=f1_monza_speedfit.yaml ; controller_mpc.yaml : vehicle mu/cla/cda speedfit + ligne speedfit96 ; validation de 4 tours en direct ;
   3. rapport final : README et doc. Le gain vient de l'optimisation par zone, pas du SAC ;
   4. YOLO11n, vidéo de démo.
+- FAIT : hybride recalé : 79,19 → 78,23 s en simulation. **En direct : 1:18,344 / 1:18,414 / 1:18,304 / 1:18,304, 0 sortie** (VER 1:18,792).
+  - Le twin utilise maintenant f1_monza_speedfit.yaml et la ligne speedfit96. La sauvegarde de l'ancienne config est dans data/controller_mpc_mintime_backup.yaml.
+  - Prudence : le modèle est recalé sur les données de VER lui-même (empirique : mu 2,75, transitoires des chicanes ignorés). « Battre VER » veut dire que le jumeau calibré est un peu optimiste, pas que la voiture autonome battrait VER en réel.
+  - Reste : rapport final, YOLO11n, vidéo.

@@ -12,7 +12,7 @@ import optuna
 import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
-from f1_gym import F1Env, ROOT  # noqa: E402
+from f1_gym import F1Env, ROOT, vehicle_params  # noqa: E402
 
 LINE = ROOT / "src/f1_track/data/raceline_mintime_unified96.csv"
 
@@ -31,8 +31,10 @@ def lap(env, p, s0=0.0, ey0=0.0, epsi0=0.0, max_t=110.0):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--trials", type=int, default=250)
+    ap.add_argument("--line", default=str(LINE))
+    ap.add_argument("--params", default=str(ROOT / "src/f1_dynamics/config/f1_monza_mintime.yaml"))
     a = ap.parse_args()
-    env = F1Env(raceline=LINE)
+    env = F1Env(raceline=a.line, params=vehicle_params(a.params))
     env.lib.f1g_set_mpc.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
     base = [0.9, 6.0, 4.0, 0.2, 0.8] + [1.0] * 6
     t0, w0 = lap(env, base)

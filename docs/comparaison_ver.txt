@@ -1,10 +1,10 @@
-Tour lancé jumeau : 80.600 s | VER : 78.792 s | écart +1.808 s
-S1 : jumeau 25.544 s | VER 26.262 s | écart -0.718 s
-S2 : jumeau 28.011 s | VER 26.483 s | écart +1.528 s
-S3 : jumeau 27.045 s | VER 26.047 s | écart +0.998 s
-V max : jumeau 359 km/h | VER 348 km/h ; |ey| max 2.44 m
-V min Rettifilo  : jumeau 64 km/h | VER 73 km/h
-V min Lesmo 2    : jumeau 178 km/h | VER 208 km/h
-V min Ascari     : jumeau 157 km/h | VER 195 km/h
-V min Parabolica : jumeau 186 km/h | VER 217 km/h
+Tour lancé jumeau : 78.290 s | VER : 78.792 s | écart -0.502 s
+S1 : jumeau 25.674 s | VER 26.262 s | écart -0.588 s
+S2 : jumeau 26.460 s | VER 26.483 s | écart -0.023 s
+S3 : jumeau 26.156 s | VER 26.047 s | écart +0.109 s
+V max : jumeau 345 km/h | VER 348 km/h ; |ey| max 1.93 m
+V min Rettifilo  : jumeau 60 km/h | VER 73 km/h
+V min Lesmo 2    : jumeau 201 km/h | VER 208 km/h
+V min Ascari     : jumeau 191 km/h | VER 195 km/h
+V min Parabolica : jumeau 216 km/h | VER 217 km/h
 -> /home/adim/f1_twin_ws/docs/comparaison_ver.png

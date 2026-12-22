@@ -2,7 +2,7 @@ controller:
   ros__parameters:
     type: mpc
     rate: 100.0
-    raceline_csv: raceline_mintime_unified96.csv
+    raceline_csv: raceline_mintime_speedfit96.csv
     actuators:
       max_steer: 0.35
       max_steer_rate: 2.0
@@ -15,30 +15,30 @@ controller:
       iz: 1100.0
       lf: 1.98
       lr: 1.62
-      mu: 2.1823
-      cla: 3.221
-      cda: 1.018
+      mu: 2.748
+      cla: 2.673
+      cda: 1.196
       power_max: 674732.4
       brake_scale: 0.55
     mpc:
       horizon: 30
       dt: 0.05
-      q_ey: 2.2645
+      q_ey: 5.9689
       q_epsi: 20.0
       q_r: 10.0
       r_u: 0.5
       r_delta: 5.0
-      stiffness_scale: 0.6285
-      friction_margin: 0.9177
+      stiffness_scale: 0.6274
+      friction_margin: 0.9881
       kp_speed: 0.3
-      brake_preview: 0.216
-      accel_gain: 3.5891
+      brake_preview: 0.1998
+      accel_gain: 5.038
       zone_scale:
-      - 1.0269
-      - 0.9955
-      - 1.0328
-      - 1.0358
+      - 1.0241
+      - 0.9856
+      - 1.0284
       - 1.0393
-      - 1.0398
+      - 0.9976
+      - 1.0179
     monitor:
       off_track_ey: 7.0

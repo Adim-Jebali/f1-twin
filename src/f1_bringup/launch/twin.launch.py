@@ -31,7 +31,7 @@ def generate_launch_description():
         DeclareLaunchArgument("use_sim_time", default_value="false"),
         DeclareLaunchArgument("dyn_params", description="paramètres du modèle dynamique",
                               default_value=os.path.join(get_package_share_directory("f1_dynamics"),
-                                                         "config", "f1_monza_mintime.yaml")),
+                                                         "config", "f1_monza_speedfit.yaml")),
         DeclareLaunchArgument("ctrl_params", description="contrôleur : controller_mpc.yaml ou pure_pursuit.yaml",
                               default_value=os.path.join(get_package_share_directory("f1_control"),
                                                          "config", "controller_mpc.yaml")),
