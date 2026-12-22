@@ -658,3 +658,12 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - braquage visuel des roues lissé (8/s).
   - Capteurs non touchés : ils utilisent toujours la pose exacte, ExactPos.
 - Unity et ros_tcp_endpoint relancés.
+
+## 45. Pause du 22/12, 15h05 : point de reprise
+- Version stable taguée `v1.0-stable` : MPC robuste par défaut, EKF, coupure GPS, modes, sécurité, Unity sans vibration.
+- MPCC (scripts/mpcc_proto.py, non intégré) :
+  - variables utiles : TMAX, MU_MARGIN=0,95 ; couloir borné à ±4,5 m, repli sûr en cas d'échec d'IPOPT ;
+  - dernier essai : reste sur la piste (|ey| max 1,0 m), mais l'épisode s'arrête à 888 m avec 14 échecs d'IPOPT ;
+  - à diagnostiquer d'abord : progression bloquée ou vitesse effondrée ? Ajouter un log de vx et de la raison d'arrêt ;
+  - ensuite : poids de progression, horizon, max_iter ; 135-440 ms par résolution, donc C++/acados nécessaire pour le temps réel.
+- À faire ensuite : imitation entraînée par DAgger sur des véhicules perturbés ; démo filmée quand Adim le demande.
