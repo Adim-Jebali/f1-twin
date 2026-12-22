@@ -82,6 +82,11 @@ public class TwinBootstrap : MonoBehaviour
         double v = m.twist.twist.linear.x, r = m.twist.twist.angular.z;
         if (System.Math.Abs(v) > 2.0) targetSteer = (float)(-System.Math.Atan(r * 3.6 / v) * Mathf.Rad2Deg);
         hasPose = true;
+        // tampon horodaté (temps de simulation) : l'affichage interpole entre deux poses au lieu de suivre
+        // des messages qui arrivent par paquets via TCP (cause des à-coups à haute vitesse)
+        double ts = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec;
+        if (snaps.Count == 0 || ts > snaps[snaps.Count - 1].t) snaps.Add((ts, targetPos, targetRot));
+        if (snaps.Count > 64) snaps.RemoveRange(0, snaps.Count - 64);
         // pose exacte + horodatage de la simulation : les capteurs Unity sont générés à cette pose, pas à la pose lissée
         ExactPos = targetPos; ExactRot = targetRot; ExactStamp = m.header.stamp; HasExact = true;
     }
@@ -91,14 +96,29 @@ public class TwinBootstrap : MonoBehaviour
     public static RosMessageTypes.BuiltinInterfaces.TimeMsg ExactStamp;
     public static bool HasExact;
 
+    readonly System.Collections.Generic.List<(double t, Vector3 p, Quaternion q)> snaps = new();
+    double renderT = -1;
+    const double Delay = 0.04;   // l'affichage a 40 ms de retard sur la simulation : toujours deux poses autour
+
     void Update()
     {
-        if (!hasPose || car == null) return;
-        // /odom arrive à 100 Hz : léger lissage pour un rendu fluide au taux d'affichage
-        float a = 1f - Mathf.Exp(-40f * Time.deltaTime);
-        car.position = Vector3.Lerp(car.position, targetPos, a);
-        car.rotation = Quaternion.Slerp(car.rotation, targetRot, a);
-        steer = Mathf.Lerp(steer, Mathf.Clamp(targetSteer * 6f, -25f, 25f), a);  // x6 : rapport visuel roue (braquage réel faible à haute vitesse)
+        if (!hasPose || car == null || snaps.Count == 0) return;
+        double latest = snaps[snaps.Count - 1].t;
+        // horloge d'affichage : avance au rythme des images, recalée doucement sur (dernière pose - Delay)
+        if (renderT < 0 || System.Math.Abs(latest - Delay - renderT) > 0.5) renderT = latest - Delay;
+        renderT += Time.deltaTime + 0.1 * (latest - Delay - renderT) * Time.deltaTime * 10.0;
+        int i = snaps.FindLastIndex(x => x.t <= renderT);
+        if (i < 0) { car.position = snaps[0].p; car.rotation = snaps[0].q; }
+        else if (i >= snaps.Count - 1) { car.position = snaps[i].p; car.rotation = snaps[i].q; }
+        else
+        {
+            var a0 = snaps[i]; var a1 = snaps[i + 1];
+            float u = (float)((renderT - a0.t) / (a1.t - a0.t));
+            car.position = Vector3.LerpUnclamped(a0.p, a1.p, u);
+            car.rotation = Quaternion.Slerp(a0.q, a1.q, u);
+        }
+        // roues : braquage estimé lissé (le lacet mesuré est bruité, le facteur visuel x6 l'amplifiait)
+        steer = Mathf.Lerp(steer, Mathf.Clamp(targetSteer * 6f, -25f, 25f), 1f - Mathf.Exp(-8f * Time.deltaTime));  // x6 : rapport visuel roue (braquage réel faible à haute vitesse)
         if (wheelFL != null) wheelFL.localRotation = Quaternion.Euler(0, steer, 90);
         if (wheelFR != null) wheelFR.localRotation = Quaternion.Euler(0, steer, 90);
     }
@@ -199,7 +219,7 @@ public class ChaseCamera : MonoBehaviour
     {
         if (target == null) return;
         Vector3 want = target.position - target.forward * distance + Vector3.up * height;
-        transform.position = Vector3.Lerp(transform.position, want, 1f - Mathf.Exp(-25f * Time.deltaTime));  // quasi rigide : pas de retard à 300 km/h
+        transform.position = want;  // caméra rigide : la voiture est déjà lissée, un second filtre la faisait « vibrer » à l'écran
         transform.LookAt(target.position + target.forward * 3f + Vector3.up * 0.7f);
     }
 }

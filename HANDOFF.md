@@ -646,3 +646,15 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 - **IA d'imitation** (clone DAgger du MPC robuste, models/policy_bc_robust.onnx, 36→256³→2) : **80,030 s, plus rapide que son expert de 0,2 s** ; mais seulement **18/40** sous perturbations.
   - Elle n'a vu que la voiture nominale ; robustesse à apprendre par DAgger sur des véhicules perturbés (randomisation de domaine).
 - Mode « imitation » activable : `modes.imitation_onnx: <chemin>/models/policy_bc_robust.onnx` dans le YAML du contrôleur. Pas encore validé en direct.
+
+## 44. Image qui vibre dans Unity (corrigé, 22/12 15h)
+- Mesure côté ROS : /vehicle_state régulier (10,0 ms ± 0,8), un seul publieur. Le volant fait de petites corrections (0,17° en moyenne), invisibles à l'écran : la voiture ne vibre pas physiquement.
+- Cause, à l'affichage :
+  - Unity reçoit /odom par TCP en paquets irréguliers. La voiture suivait la dernière pose reçue avec un filtre exponentiel, et la caméra suivait la voiture avec un second filtre.
+  - À 85 m/s, le retard variable entre la voiture et la caméra faisait trembler toute l'image.
+- Correction (TwinBootstrap.cs) :
+  - poses tamponnées avec leur horodatage de simulation ; rendu interpolé 40 ms en arrière, avec une horloge d'affichage recalée doucement ;
+  - caméra rigidement liée à la voiture ;
+  - braquage visuel des roues lissé (8/s).
+  - Capteurs non touchés : ils utilisent toujours la pose exacte, ExactPos.
+- Unity et ros_tcp_endpoint relancés.
