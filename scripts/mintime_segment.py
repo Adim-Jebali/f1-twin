@@ -27,6 +27,9 @@ def main():
     ap.add_argument("--ds", type=float, default=2.0)
     ap.add_argument("--margin", type=float, default=1.2)
     ap.add_argument("--full", action="store_true", help="tour complet périodique ; exporte data/raceline_mintime.csv")
+    ap.add_argument("--legacy_model", action="store_true",
+                    help="ancien modèle OCP (sans transfert de charge ni réduction latérale par Fx) ; par défaut, "
+                         "équations identiques à f1_dynamics/vehicle_model.cpp")
     ap.add_argument("--params", default=str(ROOT / "src/f1_dynamics/config/f1_monza_calibrated.yaml"))
     ap.add_argument("--homotopy", default="",
                     help="YAML cible : résout d'abord avec --params, puis repart à chaud vers ces paramètres (NLP non convexe)")
@@ -41,6 +44,7 @@ def main():
     cla, cda, rho, bal = aero["cla"], aero["cda"], aero["rho"], aero["balance_front"]
     Pmax, bias, bscale = pt["power_max"], pt["brake_bias_front"], pt.get("brake_scale", 1.0)
     tscale = ty.get("traction_scale", 1.0)
+    E, h_cg, c_roll = ty.get("E", 0.0), veh.get("h_cg", 0.0), pt.get("c_roll", 0.0)
     L = lf + lr
 
     tr = pd.read_csv(ROOT / "data/monza.csv")
@@ -70,17 +74,39 @@ def main():
     def f(x, u, k):
         n_, xi_, vx_, vy_, r_ = x[0], x[1], x[2], x[3], x[4]
         d_, Fd_, Fb_ = u[0], 1e3 * u[1], 1e3 * u[2]
-        down = 0.5 * rho * cla * vx_**2
-        Fzf = m * G * lr / L + bal * down
-        Fzr = m * G * lf / L + (1 - bal) * down
-        drag = 0.5 * rho * cda * vx_**2
-        af = d_ - ca.atan2(vy_ + lf * r_, vx_)
-        ar = -ca.atan2(vy_ - lr * r_, vx_)
-        Fyf = mu * Fzf * ca.sin(C * ca.atan(B * af))
-        Fyr = mu * Fzr * ca.sin(C * ca.atan(B * ar))
         Fxf = Fb_ * bias
         Fxr = Fd_ + Fb_ * (1 - bias)
-        dvx = (Fxr + Fxf * ca.cos(d_) - Fyf * ca.sin(d_) - drag) / m + vy_ * r_
+        af = d_ - ca.atan2(vy_ + lf * r_, vx_)
+        ar = -ca.atan2(vy_ - lr * r_, vx_)
+        if a.legacy_model:
+            down = 0.5 * rho * cla * vx_**2
+            Fzf = m * G * lr / L + bal * down
+            Fzr = m * G * lf / L + (1 - bal) * down
+            drag = 0.5 * rho * cda * vx_**2
+            roll = 0
+            Fyf = mu * Fzf * ca.sin(C * ca.atan(B * af))
+            Fyr = mu * Fzr * ca.sin(C * ca.atan(B * ar))
+        else:
+            # Mêmes équations que vehicle_model.cpp : aéro sur |v|², transfert de charge longitudinal (h_cg),
+            # Pacejka avec E, capacité latérale réduite par la force longitudinale (ellipse), roulement.
+            v2 = vx_**2 + vy_**2
+            down = 0.5 * rho * cla * v2
+            drag = 0.5 * rho * cda * v2
+            dfz = m * ((Fxf + Fxr - drag) / m) * h_cg / L
+            Fzf = m * G * lr / L + bal * down - dfz
+            Fzr = m * G * lf / L + (1 - bal) * down + dfz
+            roll = c_roll * (m * G + down)
+
+            def pac(al):
+                ba = B * al
+                return ca.sin(C * ca.atan(ba - E * (ba - ca.atan(ba))))
+
+            def cap(fx, fz):
+                kk = fx / (tscale * mu * fz)
+                return mu * fz * ca.sqrt(ca.fmax(1 - kk**2, 1e-4))
+            Fyf = cap(Fxf, Fzf) * pac(af)
+            Fyr = cap(Fxr, Fzr) * pac(ar)
+        dvx = (Fxr + Fxf * ca.cos(d_) - Fyf * ca.sin(d_) - drag - roll) / m + vy_ * r_
         dvy = (Fyr + Fyf * ca.cos(d_) + Fxf * ca.sin(d_)) / m - vx_ * r_
         dr = (lf * (Fyf * ca.cos(d_) + Fxf * ca.sin(d_)) - lr * Fyr) / Iz
         sdot = (vx_ * ca.cos(xi_) - vy_ * ca.sin(xi_)) / (1 - n_ * kap[k])
@@ -94,8 +120,12 @@ def main():
     for k in range(N):
         fk, dtk, aux = f(X[:, k], U[:, k], k)
         # ellipses de frottement par essieu (traction limitée par traction_scale, freinage par brake_scale)
-        opti.subject_to((aux["Fxr"] / (tscale * mu * aux["Fzr"]))**2 + (aux["Fyr"] / (mu * aux["Fzr"]))**2 <= 1)
-        opti.subject_to((aux["Fxf"] / (mu * aux["Fzf"]))**2 + (aux["Fyf"] / (mu * aux["Fzf"]))**2 <= 1)
+        if a.legacy_model:
+            opti.subject_to((aux["Fxr"] / (tscale * mu * aux["Fzr"]))**2 + (aux["Fyr"] / (mu * aux["Fzr"]))**2 <= 1)
+            opti.subject_to((aux["Fxf"] / (mu * aux["Fzf"]))**2 + (aux["Fyf"] / (mu * aux["Fzf"]))**2 <= 1)
+        else:  # l'ellipse est dans le modèle (capacité latérale) ; bornes de vehicle_model.cpp sur Fx
+            opti.subject_to((aux["Fxr"] / (tscale * mu * aux["Fzr"]))**2 <= 0.98)
+            opti.subject_to((aux["Fxf"] / (mu * aux["Fzf"]))**2 <= 0.98)
         opti.subject_to(1e3 * Fb[k] >= -bscale * mu * (aux["Fzf"] + aux["Fzr"]))
         opti.subject_to(1e3 * Fd[k] * vx[k] <= Pmax)
         if k < N - 1 or a.full:

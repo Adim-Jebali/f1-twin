@@ -383,3 +383,4 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   - l'EKF est moins bon que l'ICP seul : régler sigma ICP et latence (le balayage arrive environ 50-100 ms après son stamp) ;
   - en ligne droite, l'erreur le long de la piste domine (dégénérescence) ;
   - pas de déformation de balayage dans la simu (rayons instantanés) : à ajouter pour le réalisme.
+- Essai sigma_floor 0,15 (pendant un calcul OCP qui charge le CPU) : nettement moins bon (EKF 0,7-1,2 m) → on garde 0,03. À refaire sans charge CPU ; piste : la latence réelle du balayage.

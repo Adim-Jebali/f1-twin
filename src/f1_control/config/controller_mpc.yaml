@@ -7,6 +7,6 @@ controller:
     actuators: {max_steer: 0.35, max_steer_rate: 2.0}
     speed: {scale: 1.0, ki: 0.02, ax_ff_gain: 0.025}
     vehicle: {mass: 800.0, iz: 1100.0, lf: 1.98, lr: 1.62, mu: 2.1823, cla: 3.221, cda: 1.018, power_max: 674732.4, brake_scale: 0.55}
-    mpc: {horizon: 30, dt: 0.05, q_ey: 1.0, q_epsi: 20.0, q_r: 10.0, r_u: 0.5, r_delta: 5.0,
-          stiffness_scale: 0.8, friction_margin: 0.95, kp_speed: 0.3, brake_preview: 0.2}
+    mpc: {horizon: 30, dt: 0.05, q_ey: 3.0, q_epsi: 20.0, q_r: 10.0, r_u: 0.5, r_delta: 5.0,
+          stiffness_scale: 0.8, friction_margin: 0.93, kp_speed: 0.3, brake_preview: 0.2, accel_gain: 4.0}
     monitor: {off_track_ey: 7.0}

@@ -26,9 +26,9 @@ struct MpcParams
   // modèle longitudinal inverse (mêmes paramètres que f1_dynamics) : commande = force requise / force disponible
   double cda{1.018}, c_roll{0.012}, power_max{674732.4}, brake_scale{0.55}, accel_gain{4.0};
   bool inverse_longitudinal{true};
-  double friction_margin{0.95};  // part de l'adhérence latérale au-delà de laquelle la traction est coupée
+  double friction_margin{0.93};  // part de l'adhérence latérale au-delà de laquelle la traction est coupée
   double stiffness_scale{0.8};  // marge sur les rigidités (saturation des pneus en limite)
-  double q_ey{1.0}, q_epsi{20.0}, q_r{10.0}, r_u{0.5}, r_delta{5.0}, q_ey_terminal{10.0};
+  double q_ey{3.0}, q_epsi{20.0}, q_r{10.0}, r_u{0.5}, r_delta{5.0}, q_ey_terminal{10.0};
   double max_steer{0.35}, max_steer_rate{2.0};
   int admm_iters{60};
   double rho{1.0}, sigma{1e-6};
