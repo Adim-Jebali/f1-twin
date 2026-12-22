@@ -534,3 +534,12 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - tour théorique encore plus optimiste (−2,8 s contre VER).
 - **Conclusion : correction non retenue** (fidélité globale non améliorée). Le modèle de référence reste speedfit.
   - Le biais restant vient surtout de la ligne et des transitoires, pas du niveau d'adhérence.
+
+## 33. Phase 1 / phase 2 (décision d'Adim, 22/12 12h30)
+- **Phase 1** (en cours) :
+  - MPC robuste ;
+  - essai en direct du profil robuste : 1:20,215 / 1:20,226 / 1:20,226, 0 sortie, avec la même CPU partagée par le réglage ;
+  - fusion LiDAR + IMU et tour piloté par l'EKF seul ;
+  - rapport, démo filmée, dépôt prêt en local.
+  - Le 1:18,30 utilisait l'état exact du simulateur (le contrôleur lit `vehicle_state` publié par f1_dynamics).
+- **Phase 2** (plus tard) : réentraînement de l'IA d'imitation, MPCC, ERS, télémétrie/HUD Unity, YOLO. Pas de nouvelles voitures.
