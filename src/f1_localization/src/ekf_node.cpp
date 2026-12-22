@@ -74,6 +74,7 @@ private:
   // Pose LiDAR (recalage sur carte) : position + cap, covariance de l'ICP, latence compensée comme le GNSS
   void on_lidar(const geometry_msgs::msg::PoseWithCovarianceStamped & m)
   {
+    use_lidar_ = get_parameter("use_lidar").as_bool();
     if (!use_lidar_ || !ekf_.initialized()) {return;}
     double x = m.pose.pose.position.x, y = m.pose.pose.position.y;
     const auto & q = m.pose.pose.orientation;
@@ -96,6 +97,7 @@ private:
       ekf_.reset(x, y, yaw_, wheel_);  // initialisation toujours par le GNSS (comme au départ des stands)
       return;
     }
+    use_gnss_ = get_parameter("use_gnss").as_bool();   // modifiable en roulant (coupure GPS : ros2 param set)
     if (!use_gnss_) {return;}
     // latence : la mesure date de m.stamp ; on la transporte à l'instant courant avec la vitesse estimée
     const double lat = std::clamp((last_imu_ - rclcpp::Time(m.header.stamp)).seconds(), 0.0, 0.3);

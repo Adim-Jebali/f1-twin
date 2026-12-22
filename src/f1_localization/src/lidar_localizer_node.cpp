@@ -64,6 +64,8 @@ public:
     pose_pub_ = create_publisher<geometry_msgs::msg::PoseWithCovarianceStamped>("localization/lidar_pose", 10);
     diag_pub_ = create_publisher<std_msgs::msg::Float64MultiArray>("localization/lidar_diag", 10);
     auto keep = [](std::deque<nav_msgs::msg::Odometry> & q, const nav_msgs::msg::Odometry & m) {
+        // redémarrage de la simulation (temps qui recule) : l'historique est périmé
+        if (!q.empty() && rclcpp::Time(m.header.stamp) < rclcpp::Time(q.back().header.stamp)) {q.clear();}
         q.push_back(m);
         while (q.size() > 400) {q.pop_front();}
       };

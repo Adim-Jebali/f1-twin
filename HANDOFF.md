@@ -560,3 +560,13 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - qualif : 78,2 s, 2/40 ;
   - robuste : 80,2 s, 26/40, profil par défaut, validé en direct à 1:20,22 ;
   - sûr : 81,8 s, 36/40.
+
+## 36. GPS coupé en roulant, relais LiDAR (22/12 13h30)
+- EKF : `use_gnss` et `use_lidar` sont relus à chaque mesure, donc modifiables en roulant.
+  - Commande : `ros2 param set /ekf_localization use_gnss false|true`. Le dashboard s'appuie dessus.
+- lidar_localizer : historique d'odométrie vidé si le temps recule (redémarrage de la simulation).
+  - Cause du 1er échec : prior périmé → divergence de 155 m. Le PC était aussi chargé.
+- **Direct, contrôleur sur l'EKF, GPS coupé après le tour 1 : 1:20,331 / 1:20,351 / 1:20,351 / 1:20,331, 0 sortie.**
+  - Erreur de position avec GPS : 10 cm en moyenne ; sans GPS (LiDAR + IMU) : 26,5 cm, RMS 33 cm, max 2,26 m.
+  - Le temps au tour ne change pas sans GPS.
+- Plan validé par Adim, dans l'ordre : sélecteur de mode (/controller driving_mode…), réglage voiture par optimiseur, MPC adaptatif (apprentissage de l'écart modèle–voiture + estimation de mu), comparaison avec la correction RL, sécurité (surveillance localisation et capteurs → ralentir puis arrêt contrôlé), Docker, MPCC.
