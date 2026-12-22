@@ -1,0 +1,4 @@
+core/*.so
+core/*.tmp
+enregistrements/dernier_tour*
+__pycache__/

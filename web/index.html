@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monza Twin · suivi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23d91f1a'/%3E%3Cpath d='M4 12 8 4l4 8' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b>MONZA TWIN</b><span>F1 autonome</span></div>
+  <nav id="views" role="tablist">
+    <button role="tab" data-view="map" aria-selected="true">Circuit</button>
+    <button role="tab" data-view="car" aria-selected="false">Voiture</button>
+    <button role="tab" data-view="cam" aria-selected="false">Caméra et U-Net</button>
+  </nav>
+  <div class="right">
+    <span id="status" class="pill off"><i></i><em>Connexion</em></span>
+    <button id="replayBtn" class="btn">Rejouer le dernier tour</button>
+  </div>
+</header>
+<main>
+  <aside class="col">
+    <section class="card" id="pred">
+      <h2>Prévisions <small>1,5 s devant</small></h2>
+      <div class="who"><span class="key mpc"></span><b>MPC</b><i class="tag" id="tagMpc"></i><strong id="vMpc">–</strong><u>km/h</u></div>
+      <div class="cmd"><div class="bi"><s id="bMpc"></s></div><span id="cMpc">–</span></div>
+      <div class="who"><span class="key ai"></span><b>IA d'imitation</b><i class="tag" id="tagAi"></i><strong id="vAi">–</strong><u>km/h</u></div>
+      <div class="cmd"><div class="bi"><s id="bAi"></s></div><span id="cAi">–</span></div>
+      <dl>
+        <dt>Écart entre les deux trajectoires</dt><dd id="gap">–</dd>
+        <dt>Erreur mesurée à 1 s</dt><dd id="err1">–</dd>
+      </dl>
+      <p class="note" id="predNote"></p>
+    </section>
+    <section class="card grow">
+      <h2>Réglages <small>valeurs du simulateur</small></h2>
+      <dl id="setup" class="setup"></dl>
+      <p class="note" id="setupNote">Choix automatique des réglages par l'IA : pas encore branché.</p>
+      <h3>Pilotage</h3>
+      <dl id="drive"></dl>
+    </section>
+  </aside>
+  <div class="col mid">
+    <section class="card stage">
+      <div id="v-map" class="view on">
+        <div class="pane big"><canvas id="map" aria-label="Carte du circuit de Monza et position de la voiture"></canvas>
+          <div class="place"><b id="where">–</b><span id="dist"></span></div>
+          <div class="ramp"><span>60</span><i></i><span>350 km/h</span></div></div>
+        <div class="pane"><canvas id="near" aria-label="Vue rapprochée et trajectoires prévues"></canvas>
+          <ul class="legend"><li><span class="key mpc"></span>MPC</li><li><span class="key ai dash"></span>IA d'imitation</li><li><span class="ring"></span>Position EKF</li></ul></div>
+      </div>
+      <div id="v-car" class="view"><canvas id="car" aria-label="Voiture en 3D"></canvas>
+        <div class="hud" id="hudF"></div><div class="hud" id="hudR"></div>
+        <p class="hint">Glisser pour tourner, molette pour zoomer</p></div>
+      <div id="v-cam" class="view"><div class="cams">
+          <figure><img id="img1" alt="Caméra embarquée"><figcaption>Caméra Unity</figcaption></figure>
+          <figure><img id="img2" alt="Segmentation prédite par le U-Net"><figcaption>Prédiction du U-Net</figcaption></figure></div>
+        <div class="vis"><button id="unet" class="btn">Lancer le U-Net</button><span id="visTxt"></span><ul id="classes" class="legend row"></ul></div></div>
+      <div id="empty" hidden><b id="emptyT"></b><p id="emptyP"></p><button class="btn main" id="emptyB">Rejouer le dernier tour</button></div>
+      <div id="scrub" hidden><button class="btn" id="play">Pause</button><input type="range" id="pos" min="0" value="0" aria-label="Position dans l'enregistrement"><span id="posT"></span></div>
+    </section>
+    <section class="card traces">
+      <h2>Télémétrie <span class="grow"></span>
+        <span class="legend inline"><span class="key mpc"></span>Jumeau <span class="key ver"></span>Verstappen au même endroit</span>
+        <select id="win" aria-label="Durée affichée"><option value="30">30 s</option><option value="60">60 s</option><option value="90">90 s</option></select>
+        <button class="btn" id="pause">Figer</button></h2>
+      <div class="plot"><canvas id="trace"></canvas><div id="tip" hidden></div></div>
+    </section>
+  </div>
+  <aside class="col">
+    <section class="card">
+      <h2>En direct</h2>
+      <div class="speed"><strong id="v">–</strong><u>km/h</u><div class="vs"><span id="vv">–</span>VER ici</div></div>
+      <div class="bar"><label>Accélérateur<b id="thT">–</b></label><div><s id="th" class="good"></s></div></div>
+      <div class="bar"><label>Frein<b id="brT">–</b></label><div><s id="br" class="bad"></s></div></div>
+      <div class="gg"><canvas id="gg" aria-label="Accélérations"></canvas>
+        <dl><dt>Longitudinal</dt><dd id="ax">–</dd><dt>Latéral</dt><dd id="ay">–</dd><dt>Braquage</dt><dd id="st">–</dd><dt>Charge avant</dt><dd id="fzf">–</dd><dt>Charge arrière</dt><dd id="fzr">–</dd></dl></div>
+      <h3>Localisation</h3>
+      <dl><dt>Écart EKF / position exacte</dt><dd id="ee">–</dd><dt>Erreur moyenne sur 10 s</dt><dd id="er">–</dd></dl>
+    </section>
+    <section class="card grow">
+      <h2>Chrono <small id="lapN"></small></h2>
+      <div class="lap"><strong id="cur">–</strong><span id="dl" class="chip"></span></div>
+      <dl><dt>Dernier tour</dt><dd id="last">–</dd><dt>Meilleur tour</dt><dd id="best">–</dd><dt>Tour prévu</dt><dd id="proj">–</dd><dt>Verstappen, Q3 2025</dt><dd id="ver">–</dd><dt>Sorties de piste</dt><dd id="offT">–</dd></dl>
+      <div class="sect" id="sect"></div>
+    </section>
+  </aside>
+</main>
+<script src="car3d.js"></script><script src="app.js"></script>
+</body></html>
