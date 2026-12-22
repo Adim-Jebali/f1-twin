@@ -452,3 +452,21 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   - Prudence : le modèle est recalé sur les données de VER lui-même (empirique : mu 2,75, transitoires des chicanes ignorés). « Battre VER » veut dire que le jumeau calibré est un peu optimiste, pas que la voiture autonome battrait VER en réel.
   - Reste : rapport final, YOLO11n, vidéo.
 - Restent : YOLO11n, vidéo de démo.
+
+## 27. Plan d'amélioration (22/12, 08h) — demande d'Adim : « toutes les améliorations possibles, en expert »
+Ordre retenu (chaque étape finie, mesurée et commitée avant la suivante) :
+1. YOLO11n : voitures adverses dans Unity (Opponents.cs, F1_OPPONENTS=N, classe seg « voiture »), boîtes tirées de la segmentation, entraînement, nœud C++.
+2. Robustesse avec les métriques Learn-to-Race (temps, % de tour complété, infractions, jerk) sous mu, masse et vent variés (libf1_gym, CPU).
+3. Validation indépendante : modèle recalé sur VER, comparé à un autre tour ou pilote (OpenF1).
+4. Fusion LiDAR + IMU : compensation de latence et de distorsion, covariance ; tour piloté sur la position estimée, écart mesuré.
+5. MPCC face au MPC sur les mêmes tours.
+6. Réalisme : la sensibilité à la charge passe avant la température pneus (plus d'effet sur 1 tour de qualif). L'ERS est déjà dans f1_dynamics.
+7. HUD Unity : delta VER et secteurs en direct.
+8. Dépôt : CI GitHub Actions (colcon test), installation reproductible. Mise en ligne à confirmer avec Adim.
+9. Course : fantôme VER, puis adversaires sans contact.
+Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests C++).
+
+**Incident 07:33** : une mise à jour automatique a installé les bibliothèques NVIDIA 580.196 alors que le module noyau est en 580.178.
+- Conséquence : NVML mismatch, Unity ne démarre plus (« Failed to initialize unity graphics ») et CUDA est indisponible.
+- Remède : **redémarrage du PC** (à faire par Adim).
+- Pendant ce temps, travailler sur ce qui tourne sur CPU : robustesse et validation.
