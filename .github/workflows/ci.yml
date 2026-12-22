@@ -1,0 +1,30 @@
+# Intégration continue : compilation et tests de tous les paquets ROS 2 (C++), Ubuntu 22.04 + Humble.
+name: ci
+on: [push, pull_request]
+jobs:
+  build-test:
+    runs-on: ubuntu-22.04
+    container: ros:humble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépendances
+        run: |
+          apt-get update
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y
+          apt-get install -y curl libeigen3-dev
+      - name: ONNX Runtime C++ (inférence RL et vision)
+        run: |
+          mkdir -p third_party
+          curl -sL https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-linux-x64-1.20.1.tgz | tar xz -C third_party
+      - name: Compilation
+        shell: bash
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon build --base-paths src --event-handlers console_cohesion+ --cmake-args -DCMAKE_BUILD_TYPE=Release
+      - name: Tests
+        shell: bash
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon test --base-paths src --return-code-on-test-failure
+          colcon test-result --verbose
