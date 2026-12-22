@@ -10,6 +10,9 @@
 
 #include "f1_control/pure_pursuit.hpp"
 #include "f1_control/mpc.hpp"
+#ifdef F1_HAS_POLICY
+#include "f1_control/policy.hpp"
+#endif
 #include "f1_dynamics/vehicle_model.hpp"
 
 namespace
@@ -118,6 +121,36 @@ LapResult run_lap(double sc)
   return run_lap_with<f1_control::PurePursuit, f1_control::PurePursuitParams>(sc, RACELINE_CSV, calibrated());
 }
 }  // namespace
+
+#ifdef F1_HAS_POLICY
+// Politique apprise (clonage DAgger du MPC, ou SAC) inférée par ONNX Runtime, dans la même boucle que le MPC
+TEST(ClosedLoop, LearnedPolicyCompletesMonzaLap)
+{
+  const char * path = std::getenv("POLICY_ONNX");
+  const std::string onnx = path ? path : POLICY_ONNX_DEFAULT;
+  if (FILE * f = std::fopen(onnx.c_str(), "rb")) {std::fclose(f);} else {GTEST_SKIP() << "pas de modèle " << onnx;}
+  const f1_control::Raceline line = f1_control::Raceline::from_csv(RACELINE_MINTIME_CSV);
+  f1_control::Policy pol(line, onnx);
+  const f1_dynamics::VehicleModel model(mintime());
+  const auto & p0 = line.points().front();
+  f1_dynamics::State s{p0.x, p0.y, p0.psi, p0.v, 0, 0, 0};
+  std::size_t last = 0;
+  double t = 0.0, max_dev = 0.0;
+  bool done = false;
+  for (; t < 150.0; t += 0.01) {
+    const auto c = pol.compute({s[0], s[1], s[2], s[3], s[6], s[4], s[5]}, 0.01);
+    for (int k = 0; k < 10; ++k) {s = model.step_rk4(s, {c.steer_rate, c.throttle_brake, false}, 0.001);}
+    const auto & q = line.points()[c.idx];
+    max_dev = std::max(max_dev, std::abs(-std::sin(q.psi) * (s[0] - q.x) + std::cos(q.psi) * (s[1] - q.y)));
+    if (t > 5.0 && last > line.points().size() * 9 / 10 && c.idx < line.points().size() / 10) {done = true; break;}
+    last = c.idx;
+    if (max_dev > 15.0) {break;}
+  }
+  std::printf("[politique ONNX] tour %.3f s, écart max %.2f m\n", t, max_dev);
+  ASSERT_TRUE(done);
+  EXPECT_LT(max_dev, 4.0);
+}
+#endif
 
 TEST(ClosedLoop, MpcCompletesMonzaLapAtFullSpeed)
 {

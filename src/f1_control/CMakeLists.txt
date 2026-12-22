@@ -63,7 +63,12 @@ if(BUILD_TESTING)
   target_link_libraries(test_closed_loop pure_pursuit f1_dynamics::vehicle_model)
   target_compile_definitions(test_closed_loop PRIVATE
     RACELINE_CSV="${CMAKE_CURRENT_SOURCE_DIR}/../f1_track/data/raceline.csv"
-    RACELINE_MINTIME_CSV="${CMAKE_CURRENT_SOURCE_DIR}/../f1_track/data/raceline_mintime.csv")
+    RACELINE_MINTIME_CSV="${CMAKE_CURRENT_SOURCE_DIR}/../f1_track/data/raceline_mintime.csv"
+    POLICY_ONNX_DEFAULT="${CMAKE_CURRENT_SOURCE_DIR}/../../models/policy_bc.onnx")
+  if(TARGET policy)
+    target_link_libraries(test_closed_loop policy)
+    target_compile_definitions(test_closed_loop PRIVATE F1_HAS_POLICY=1)
+  endif()
 endif()
 
 ament_export_include_directories(include)
