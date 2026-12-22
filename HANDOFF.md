@@ -639,3 +639,10 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 3. Nœud C++ seulement ensuite (mode `mpcc` dans driving_modes_available). Le MPC robuste reste le défaut.
 - En parallèle : l'IA d'imitation réentraînée sur le MPC robuste (log_run/train_bc_robust.log → models/policy_bc_robust.onnx).
   - Puis comparaison MPC / imitation / adaptatif, et ajout du mode « imitation » (paramètre `modes.imitation_onnx`).
+
+## 43. Comparaison des pilotes, mêmes tirages (scripts/compare_drivers.py, docs/comparaison_pilotes.txt, graine 7)
+- MPC robuste : 80,230 s ; Monte-Carlo 29/40, médiane 80,43 s.
+- MPC sûr : 81,820 s ; 38/40, médiane 81,99 s.
+- **IA d'imitation** (clone DAgger du MPC robuste, models/policy_bc_robust.onnx, 36→256³→2) : **80,030 s, plus rapide que son expert de 0,2 s** ; mais seulement **18/40** sous perturbations.
+  - Elle n'a vu que la voiture nominale ; robustesse à apprendre par DAgger sur des véhicules perturbés (randomisation de domaine).
+- Mode « imitation » activable : `modes.imitation_onnx: <chemin>/models/policy_bc_robust.onnx` dans le YAML du contrôleur. Pas encore validé en direct.
