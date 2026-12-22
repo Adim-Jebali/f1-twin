@@ -501,3 +501,12 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - Abaisser brusquement la vitesse visée en pleine glisse fait freiner et déstabilise la voiture ; même le cas nominal sort.
   - Désactivé par défaut (slip_beta_max 0), le comportement reste inchangé.
   - Piste plus prometteuse : apprentissage tour à tour des échelles par zone (ILC) et estimation de mu par résidu de l'EKF, appliquée seulement à l'horizon de prévision.
+
+## 30. Séparation appui / adhérence (scripts/fit_grip_envelope.py, docs/enveloppe_adherence.png)
+- Enveloppe a_y(v) sur la trajectoire réelle (x, y lissés → courbure), 4 tours, quantile 95 % par tranche de 6 m/s.
+  - Ajustement limité aux virages à la limite : 70-130 et 180-255 km/h.
+- **Résultat : mu 3,13, ClA 2,03.** En retirant une tranche à la fois : mu 2,88-3,36, ClA 1,66-3,03.
+- Modèle actuel (mu 2,75, ClA 2,67) : adhérence à basse vitesse ~10 % sous la mesure (31 contre 34 m/s² à 100 km/h), ~2 % sous à 220 km/h.
+  - Cela explique le biais de −14 km/h au Rettifilo et à la Roggia (§29).
+- Conclusion : Monza (faible appui, peu de virages rapides) sépare mal ClA ; mu est mieux contraint (≈ 2,9-3,1).
+- Recommandation : mu ≈ 2,95 avec ClA ≈ 2,3, CdA 1,20 ; puis refaire OCP, réglage robuste et validation en direct. Non fait ici, pour garder des chiffres cohérents avec les essais en direct.
