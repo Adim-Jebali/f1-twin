@@ -27,5 +27,6 @@ Températures et usure des pneus, carburant, rapport engagé et régime moteur n
 
 ## Mode de conduite
 
-Le sélecteur s'active quand `/controller` propose les paramètres `driving_mode` (demandé), `driving_mode_active` et
-`driving_modes_available` (`mpc_qualif`, `mpc_robust`, `mpc_safe`, `imitation`, `hybrid`).
+Le sélecteur propose les modes listés par `/controller` (`driving_modes_available`). Un changement s'applique au passage de
+la ligne ; d'ici là, le mode demandé est en pointillés. Les prévisions suivent le profil du mode actif. Un mode absent de
+la liste (imitation, hybride) reste grisé et s'active seul quand le contrôleur le propose.

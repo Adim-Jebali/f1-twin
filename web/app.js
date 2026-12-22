@@ -149,7 +149,7 @@ const SET = {'aero.cla': ['Appui aéro (ClA)', v => nf(v, 2) + ' m²'], 'aero.cd
 function texts2() {
   if (!cfg) return; const c = cfg; let changed = false;
   const q = c.gps || {}, b = $('gpsB'); set('gpsS', q.on == null ? 'GPS : état inconnu' : q.on ? 'GPS activé' : 'GPS coupé'); $('gpsS').className = q.on === false ? 'cut' : '';
-  set('gpsB', q.on === false ? 'Rétablir le GPS' : 'Couper le GPS'); b.disabled = !!replay || !q.can; b.title = replay ? 'Disponible en direct seulement' : q.can ? '' : "Interrupteur pas encore disponible dans le jumeau"; set('lid', q.lidar ? 'actif' : 'absent');
+  set('gpsB', q.on === false ? 'Rétablir le GPS' : 'Couper le GPS'); b.disabled = !!replay || !q.can; b.title = replay ? 'Disponible en direct seulement' : q.can ? '' : "Interrupteur pas encore disponible dans le jumeau"; set('lid', !q.lidar ? 'absent' : q.rejects ? nf(q.rejects) + ' rejet' + (q.rejects > 1 ? 's' : '') + ' de suite' : 'actif'); $('lid').style.color = q.rejects > 2 ? '#ffb454' : '';
   let rows = c.setup.filter(s => s.value != null).map(s => { const [n, f] = SET[s.key], d = s.base ? s.value / s.base - 1 : 0; if (Math.abs(d) > 1e-6) changed = true; return `<dt>${n}</dt><dd>${f(s.value)}${Math.abs(d) > 1e-6 ? ` <span title="par rapport au démarrage du dashboard">(${sg(d * 100, 1)} %)</span>` : ''}</dd>`; }).join('');
   const cla = c.setup.find(s => s.key === 'aero.cla'); if (cla && cla.value && c.rho) rows += `<dt>Appui à 300 km/h (calculé)</dt><dd>${nf(.5 * c.rho * cla.value * (300 / 3.6) ** 2 / 1000, 1)} kN</dd>`;
   $('setup').innerHTML = rows || '<dt>Simulateur arrêté</dt><dd></dd>';
@@ -157,7 +157,7 @@ function texts2() {
   if ($('modes').k !== key) {
     $('modes').k = key; const nm = k => (m.list.find(x => x.key === k) || {name: k}).name;
     $('modes').innerHTML = m ? m.list.map(x => { const a = x.key === m.active, q = x.key === m.asked; return `<button data-k="${x.key}" class="${a ? 'act' : q ? 'ask' : x.ok ? '' : 'no'}" ${replay || !x.ok || a && !m.asked ? 'disabled' : ''} aria-pressed="${a}" title="${a ? 'Mode actif' : q ? 'Demandé' : x.ok ? '' : 'Indisponible'}">${x.name}</button>`; }).join('') : '';
-    set('modeNote', !m ? 'Contrôleur arrêté.' : (m.active ? '' : 'Réglage actif hors des profils connus. ') + (m.asked ? 'Demandé : ' + nm(m.asked) + ', en attente.' : replay ? '' : m.can ? 'Les modes grisés ne sont pas disponibles.' : 'Choix pas encore disponible dans le jumeau.'));
+    set('modeNote', !m ? 'Contrôleur arrêté.' : (m.active ? '' : 'Réglage actif hors des profils connus. ') + (m.err ? 'Refusé : ' + m.err + '.' : m.asked ? nm(m.asked) + ' demandé, actif au passage de la ligne.' : replay ? '' : m.can ? 'Un changement prend effet au passage de la ligne.' : 'Choix pas encore disponible dans le jumeau.'));
   }
   $('drive').innerHTML = c.type ? `<dt>Position utilisée</dt><dd>${c.source === 'ekf' ? 'estimée (EKF)' : 'exacte (simulateur)'}</dd>${c.margin ? `<dt>Adhérence utilisée (MPC)</dt><dd>${nf(c.margin * 100)} %</dd>` : ''}` : '';
   set('predNote', c.type === 'policy' ? "L'IA pilote. Le MPC, un algorithme de commande et non une IA, montre ce qu'il ferait." : "Le MPC est un algorithme de commande, pas une IA. L'IA montre ce qu'elle ferait à sa place.");

@@ -34,7 +34,7 @@ from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import GetParameters, ListParameters, SetParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import Image
-from std_msgs.msg import Float64
+from std_msgs.msg import Float64, String
 
 HERE = Path(__file__).resolve().parent
 WS = Path(os.environ.get("F1_WS", Path.home() / "f1_twin_ws"))
@@ -265,6 +265,11 @@ class Twin:
         self.gnss, self.lidar_wall = None, 0.0
         n.create_subscription(PoseWithCovarianceStamped, "localization/lidar_pose",
                               lambda m: setattr(self, "lidar_wall", time.time()), q)
+        self.rejects, self.rejects_wall = 0, 0.0
+        n.create_subscription(Float64, "localization/lidar_rejects", self.on_rejects, q)
+        n.create_subscription(String, "controller/driving_mode_active", lambda m: self.poll_params(),
+                              QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.mode_err, self.mode_err_wall = None, 0.0
         self.gps_get = n.create_client(GetParameters, f"/{GPS_NODE}/get_parameters")
         self.gps_set = n.create_client(SetParameters, f"/{GPS_NODE}/set_parameters")
         self.mode_set = n.create_client(SetParameters, "/controller/set_parameters")
@@ -307,6 +312,9 @@ class Twin:
         self.ekf_err = m.data
         self.err_hist.append(m.data)
 
+    def on_rejects(self, m):
+        self.rejects, self.rejects_wall = int(m.data), time.time()
+
     def on_lap(self, m):
         self.lap_topic = m.data
 
@@ -341,8 +349,8 @@ class Twin:
             self.mode_view = self.modes()
         if d != old and self.ctrl and self.veh:
             try:
-                ctrl = self.ctrl
-                if ctrl.get("type") != "mpc":       # le MPC de comparaison garde alors son réglage de référence
+                ctrl = self.effective()
+                if ctrl.get("type") != "mpc" and "mpc.q_ey" not in ctrl:       # le MPC de comparaison garde alors son réglage de référence
                     base = yaml.safe_load(open(WS / "src/f1_control/config/controller_mpc_robust.yaml"))
                     ctrl = {**flatten(base["controller"]["ros__parameters"]), "raceline_csv": ctrl["raceline_csv"]}
                 self.predictor.configure(ctrl, self.veh)
@@ -368,6 +376,19 @@ class Twin:
             .add_done_callback(lambda f: self.poll_gps())
 
     # ---- modes de conduite
+    def effective(self):
+        """Réglages réellement utilisés : le contrôleur garde ses paramètres mpc.* de départ quand le mode change,
+        le profil actif (modes.<nom>) les remplace."""
+        c = dict(self.ctrl)
+        active = c.get("driving_mode_active")
+        p = c.get(f"modes.{active}") if active else None
+        if p and len(p) == 11:
+            c.update({"mpc.friction_margin": p[0], "mpc.q_ey": p[1], "mpc.accel_gain": p[2], "mpc.brake_preview": p[3],
+                      "mpc.stiffness_scale": p[4], "mpc.zone_scale": list(p[5:])})
+        if active == "imitation":
+            c["type"] = "policy"
+        return c
+
     def modes(self):
         c = self.ctrl
         avail = c.get("driving_modes_available")
@@ -391,7 +412,12 @@ class Twin:
             return
         v = ParameterValue(type=ParameterType.PARAMETER_STRING, string_value=key)
         cl.call_async(SetParameters.Request(parameters=[Parameter(name="driving_mode", value=v)])) \
-            .add_done_callback(lambda f: self.poll_params())
+            .add_done_callback(self.on_mode_set)
+
+    def on_mode_set(self, fut):
+        r = fut.result().results[0]
+        self.mode_err, self.mode_err_wall = (None if r.successful else r.reason or "demande refusée"), time.time()
+        self.poll_params()
 
     # ---- prévisions
     def predict_loop(self):
@@ -425,7 +451,7 @@ class Twin:
                 res["gap"] = rnd(math.dist(a, b), 2)
             self.pred_id += 1
             res["id"] = self.pred_id
-            driver = "ai" if self.ctrl.get("type") == "policy" else "mpc"
+            driver = "ai" if self.effective().get("type") == "policy" else "mpc"
             with self.lock:
                 if driver in res:
                     self.pending.append((t + 1.0, res[driver]["xy"][9]))
@@ -532,7 +558,7 @@ class Twin:
         threading.Thread(target=write, daemon=True).start()
 
     def config(self):
-        c, v = self.ctrl, self.veh
+        c, v, now = self.effective(), self.veh, time.time()
         base = self.veh0 or v
         setup = [dict(key=k, value=v.get(k), base=base.get(k)) for k in
                  ("aero.cla", "aero.cda", "aero.balance_front", "powertrain.brake_bias_front", "powertrain.brake_scale",
@@ -541,8 +567,10 @@ class Twin:
                     raceline=Path(c["raceline_csv"]).name if c.get("raceline_csv") else None,
                     horizon=(c["mpc.horizon"] * c["mpc.dt"]) if c.get("mpc.horizon") else None,
                     margin=c.get("mpc.friction_margin"), zones=c.get("mpc.zone_scale"), setup=setup,
-                    rho=v.get("aero.rho"), modes=self.mode_view if c else None, gps=dict(on=self.gnss, can=self.gnss is not None,
-                                                      lidar=time.time() - self.lidar_wall < 1),
+                    rho=v.get("aero.rho"), modes={**self.mode_view, "err": self.mode_err if now - self.mode_err_wall < 10 else None}
+                    if c and self.mode_view else None, gps=dict(on=self.gnss, can=self.gnss is not None,
+                                                      lidar=now - self.lidar_wall < 1,
+                             rejects=self.rejects if now - self.rejects_wall < 1 else 0),
                      lap_topic=rnd(self.lap_topic), domain=os.environ.get("ROS_DOMAIN_ID", "0"))
 
 
