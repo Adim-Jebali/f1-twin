@@ -630,3 +630,12 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - Au-delà de 0,42, la voiture devient survireuse et les tours perturbés sortent : 3/4 à 0,44, 1-2/4 à 0,46, 0-1/4 à 0,48.
 - **Répartition de freinage : effet négligeable** (±0,02 s), car le MPC robuste ne freine pas à la limite du blocage d'un essieu.
 - Meilleur réglage robuste : 0,42 / 0,52, 80,22 s (−0,01 s). **Réglage actuel 0,42 / 0,58 conservé** : il est déjà optimal.
+
+## 42. Suite immédiate (22/12 14h10) : MPCC par étapes autonomes
+1. Prototype hors ligne `scripts/mpcc_proto.py` (CasADi, modèle bicyclette dynamique en coordonnées de Frenet).
+   - Coût : −progression + erreurs de contouring et de lag ; contraintes de piste |ey| ≤ demi-largeur − marge ; horizon 30, dt 0,05.
+   - Simulé en boucle fermée sur libf1_gym (step avec action directe) : temps au tour et sorties, sur les mêmes tirages que robustness.py.
+2. Comparer au MPC robuste et sûr. Ne passer au C++ que si le prototype tient la piste.
+3. Nœud C++ seulement ensuite (mode `mpcc` dans driving_modes_available). Le MPC robuste reste le défaut.
+- En parallèle : l'IA d'imitation réentraînée sur le MPC robuste (log_run/train_bc_robust.log → models/policy_bc_robust.onnx).
+  - Puis comparaison MPC / imitation / adaptatif, et ajout du mode « imitation » (paramètre `modes.imitation_onnx`).
