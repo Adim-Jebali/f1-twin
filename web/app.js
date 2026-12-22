@@ -149,7 +149,7 @@ const SET = {'aero.cla': ['Appui aéro (ClA)', v => nf(v, 2) + ' m²'], 'aero.cd
 function texts2() {
   if (!cfg) return; const c = cfg; let changed = false;
   const q = c.gps || {}, b = $('gpsB'); set('gpsS', q.on == null ? 'GPS : état inconnu' : q.on ? 'GPS activé' : 'GPS coupé'); $('gpsS').className = q.on === false ? 'cut' : '';
-  const Z = {OK: ['normal', ''], DEGRADE: ['⚠ dégradé', '#ffb454'], ARRET: ['■ arrêt', '#ff8d8d']}[c.safety] || [c.safety || '–', '']; set('safe', Z[0] + (Z[1] && q.fix > .5 ? ', ' + nf(q.fix, 1) + ' s sans repère' : '')); $('safe').style.color = Z[1];
+  const Z = {OK: ['normal', ''], DEGRADE: ['⚠ dégradé', '#ffb454'], ARRET: ['■ arrêt', '#ff8d8d']}[c.safety] || [c.safety || '–', '']; set('safe', Z[0] + (Z[1] && q.fix > .5 ? ', ' + nf(q.fix, 1) + ' s' : '')); $('safe').style.color = Z[1];
   set('gpsB', q.on === false ? 'Rétablir le GPS' : 'Couper le GPS'); b.disabled = !!replay || !q.can; b.title = replay ? 'Disponible en direct seulement' : q.can ? '' : "Interrupteur pas encore disponible dans le jumeau"; set('lid', !q.lidar ? 'absent' : q.rejects ? nf(q.rejects) + ' rejet' + (q.rejects > 1 ? 's' : '') + ' de suite' : 'actif'); $('lid').style.color = q.rejects > 2 ? '#ffb454' : '';
   let rows = c.setup.filter(s => s.value != null).map(s => { const [n, f] = SET[s.key], d = s.base ? s.value / s.base - 1 : 0; if (Math.abs(d) > 1e-6) changed = true; return `<dt>${n}</dt><dd>${f(s.value)}${Math.abs(d) > 1e-6 ? ` <span title="par rapport au démarrage du dashboard">(${sg(d * 100, 1)} %)</span>` : ''}</dd>`; }).join('');
   const cla = c.setup.find(s => s.key === 'aero.cla'); if (cla && cla.value && c.rho) rows += `<dt>Appui à 300 km/h (calculé)</dt><dd>${nf(.5 * c.rho * cla.value * (300 / 3.6) ** 2 / 1000, 1)} kN</dd>`;
