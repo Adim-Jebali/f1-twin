@@ -28,7 +28,7 @@ function mapSetup(w, h) {
   const land = w > h * .95, P = land ? (x, y) => [y, x] : (x, y) => [x, -y];
   let a = [1e9, 1e9, -1e9, -1e9];
   R.cx.forEach((x, i) => { const p = P(x, R.cy[i]); a = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])]; });
-  const mx = 70, top = 66, bot = 48, k = Math.min((w - 2 * mx) / (a[2] - a[0]), (h - top - bot) / (a[3] - a[1]));
+  const mx = 88, top = 66, bot = 48, k = Math.min((w - 2 * mx) / (a[2] - a[0]), (h - top - bot) / (a[3] - a[1]));
   const ox = (w - k * (a[2] - a[0])) / 2 - k * a[0], oy = top + (h - top - bot - k * (a[3] - a[1])) / 2 - k * a[1];
   M = {k, to: (x, y) => { const p = P(x, y); return [ox + k * p[0], oy + k * p[1]]; }};
 }
@@ -82,7 +82,7 @@ function drawNear() {
 }
 
 // ---------- courbes
-const GUT = 104;
+const GUT = 104, DL = d => d.dl;
 function strips(h) { const u = h - 20, g = 12, a = (u - 2 * g) * .44, b = (u - 2 * g) * .28; return [[0, a], [a + g, b], [a + b + 2 * g, b]]; }
 function drawTrace() {
   const [g, w, h] = fit($('trace')); if (!w || !h) return; g.clearRect(0, 0, w, h);
@@ -90,7 +90,7 @@ function drawTrace() {
   let i0 = 0; while (i0 < D.length && D[i0].t < t1 - W) i0++;
   g.textBaseline = 'middle'; font(g, 12);
   for (let q = 0; q <= W; q += W / 6) { const x = X(t1 - q); g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - 20); g.stroke(); g.fillStyle = C.ink2; g.textAlign = q === 0 ? 'right' : 'center'; if (q < W) g.fillText(q ? '−' + nf(q) + ' s' : 'maintenant', x, h - 8); }
-  const line = (f, y, col, lw, dash = []) => { g.beginPath(); let pen = false, pt = 0; for (let i = i0; i < D.length; i++) { const v = f(D[i]); if (v == null || D[i].t - pt > .5) pen = false; pt = D[i].t; if (v == null) continue; const x = X(D[i].t); pen ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)); pen = true; } g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash); g.lineJoin = 'round'; g.stroke(); g.setLineDash([]); };
+  const line = (f, y, col, lw, dash = []) => { g.beginPath(); let pen = false, pt = 0; for (let i = i0; i < D.length; i++) { const v = f(D[i]); if (v == null || D[i].t - pt > .5 || (i && D[i].s < D[i - 1].s - 1000 && f(D[i - 1]) != null && f === DL)) pen = false; pt = D[i].t; if (v == null) continue; const x = X(D[i].t); pen ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)); pen = true; } g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash); g.lineJoin = 'round'; g.stroke(); g.setLineDash([]); };
   const head = (k, a, b) => { g.textAlign = 'left'; font(g, 13); g.fillStyle = C.ink; g.fillText(a, 0, S[k][0] + 9); font(g, 12); g.fillStyle = C.ink2; g.fillText(b, 0, S[k][0] + 27); };
   const hl = (y, t) => { g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(GUT, y); g.lineTo(w, y); g.stroke(); font(g, 11); g.fillStyle = C.ink2; g.textAlign = 'right'; g.fillText(t, GUT - 6, y); };
   // vitesse
@@ -99,10 +99,10 @@ function drawTrace() {
   // pédales : accélérateur vers le haut, frein vers le bas
   [y0, H] = S[1]; const yc = y0 + H / 2;
   for (const [f, col] of [[d => Math.max(0, d.thr), C.good], [d => Math.min(0, d.thr), C.bad]]) { g.beginPath(); let a = false, xl = 0; for (let i = i0; i < D.length; i++) { const x = X(D[i].t); if (!a) { g.moveTo(x, yc); a = true; } g.lineTo(x, yc - f(D[i]) * H / 2); xl = x; } g.lineTo(xl, yc); g.closePath(); g.fillStyle = col; g.globalAlpha = .8; g.fill(); g.globalAlpha = 1; }
-  hl(yc, ''); head(1, 'Accélérateur', 'en haut'); font(g, 13); g.fillStyle = C.ink; g.fillText('Frein', 0, y0 + H - 20); font(g, 12); g.fillStyle = C.ink2; g.fillText('en bas', 0, y0 + H - 4);
+  hl(yc, ''); head(1, 'Accélérateur', ''); font(g, 13); g.fillStyle = C.ink; g.fillText('Frein', 0, y0 + H - 9);
   // écart à VER
   [y0, H] = S[2]; let m = .5; for (let i = i0; i < D.length; i++) if (D[i].dl != null) m = Math.max(m, Math.abs(D[i].dl) * 1.15); m = Math.ceil(m * 2) / 2; const yd = v => y0 + H / 2 - v / m * H / 2;
-  hl(yd(0), '0'); hl(yd(m), '+' + nf(m, 1)); hl(yd(-m), '−' + nf(m, 1)); line(d => d.dl, yd, C.mpc, 2); head(2, 'Écart VER', 's');
+  hl(yd(0), '0'); hl(yd(m), '+' + nf(m, 1)); hl(yd(-m), '−' + nf(m, 1)); line(DL, yd, C.mpc, 2); head(2, 'Écart VER', 's');
   // survol
   const tip = $('tip');
   if (hover != null && hover > GUT && D.length) {
@@ -145,14 +145,21 @@ function texts() {
   if (p) { if (p.mpc) { set('vMpc', nf(p.mpc.v.at(-1))); bi('bMpc', 'cMpc', p.mpc.thr); } if (p.ai) { set('vAi', nf(p.ai.v.at(-1))); bi('bAi', 'cAi', p.ai.thr); } set('gap', p.gap == null ? '–' : nf(p.gap, 2) + ' m'); set('err1', p.err1s == null ? '–' : nf(p.err1s, 2) + ' m'); }
   else ['vMpc', 'vAi', 'cMpc', 'cAi', 'gap', 'err1'].forEach(i => set(i, '–'));
 }
-const SET = {'aero.cla': ['Appui des ailerons et du fond (ClA)', v => nf(v, 2) + ' m²'], 'aero.cda': ['Traînée (CdA)', v => nf(v, 2) + ' m²'], 'aero.balance_front': ["Part d'appui à l'avant", v => nf(v * 100) + ' %'], 'powertrain.brake_bias_front': ['Répartition de frein avant', v => nf(v * 100) + ' %'], 'powertrain.brake_scale': ['Adhérence utile au freinage', v => nf(v * 100) + ' %'], 'powertrain.power_max': ['Puissance maximale', v => nf(v / 1000) + ' kW'], 'tyre.mu': ['Adhérence des pneus (µ)', v => nf(v, 2)], 'vehicle.mass': ['Masse', v => nf(v) + ' kg']};
+const SET = {'aero.cla': ['Appui aéro (ClA)', v => nf(v, 2) + ' m²'], 'aero.cda': ['Traînée (CdA)', v => nf(v, 2) + ' m²'], 'aero.balance_front': ["Part d'appui à l'avant", v => nf(v * 100) + ' %'], 'powertrain.brake_bias_front': ['Répartition de frein avant', v => nf(v * 100) + ' %'], 'powertrain.brake_scale': ['Adhérence utile au freinage', v => nf(v * 100) + ' %'], 'powertrain.power_max': ['Puissance maximale', v => nf(v / 1000) + ' kW'], 'tyre.mu': ['Adhérence des pneus (µ)', v => nf(v, 2)], 'vehicle.mass': ['Masse', v => nf(v) + ' kg']};
 function texts2() {
   if (!cfg) return; const c = cfg; let changed = false;
+  const q = c.gps || {}, b = $('gpsB'); set('gpsS', q.on == null ? 'GPS : état inconnu' : q.on ? 'GPS activé' : 'GPS coupé'); $('gpsS').className = q.on === false ? 'cut' : '';
+  set('gpsB', q.on === false ? 'Rétablir le GPS' : 'Couper le GPS'); b.disabled = !!replay || !q.can; b.title = replay ? 'Disponible en direct seulement' : q.can ? '' : "Interrupteur pas encore disponible dans le jumeau"; set('lid', q.lidar ? 'actif' : 'absent');
   let rows = c.setup.filter(s => s.value != null).map(s => { const [n, f] = SET[s.key], d = s.base ? s.value / s.base - 1 : 0; if (Math.abs(d) > 1e-6) changed = true; return `<dt>${n}</dt><dd>${f(s.value)}${Math.abs(d) > 1e-6 ? ` <span title="par rapport au démarrage du dashboard">(${sg(d * 100, 1)} %)</span>` : ''}</dd>`; }).join('');
   const cla = c.setup.find(s => s.key === 'aero.cla'); if (cla && cla.value && c.rho) rows += `<dt>Appui à 300 km/h (calculé)</dt><dd>${nf(.5 * c.rho * cla.value * (300 / 3.6) ** 2 / 1000, 1)} kN</dd>`;
   $('setup').innerHTML = rows || '<dt>Simulateur arrêté</dt><dd></dd>';
-  const T = {mpc: 'MPC', policy: "IA d'imitation", pure_pursuit: 'Pure pursuit'};
-  $('drive').innerHTML = c.type ? `<dt>Contrôleur</dt><dd>${T[c.type] || 'inconnu'}</dd><dt>Position utilisée</dt><dd>${c.source === 'ekf' ? 'estimée (EKF)' : 'exacte (simulateur)'}</dd>${c.margin ? `<dt>Marge d'adhérence du MPC</dt><dd>${nf(c.margin * 100)} %</dd>` : ''}` : '<dt>Contrôleur arrêté</dt><dd></dd>';
+  const m = c.modes, key = JSON.stringify([m, !!replay]);
+  if ($('modes').k !== key) {
+    $('modes').k = key; const nm = k => (m.list.find(x => x.key === k) || {name: k}).name;
+    $('modes').innerHTML = m ? m.list.map(x => { const a = x.key === m.active, q = x.key === m.asked; return `<button data-k="${x.key}" class="${a ? 'act' : q ? 'ask' : x.ok ? '' : 'no'}" ${replay || !x.ok || a && !m.asked ? 'disabled' : ''} aria-pressed="${a}" title="${a ? 'Mode actif' : q ? 'Demandé' : x.ok ? '' : 'Indisponible'}">${x.name}</button>`; }).join('') : '';
+    set('modeNote', !m ? 'Contrôleur arrêté.' : (m.active ? 'Actif : ' + nm(m.active) + '. ' : 'Réglage actif hors des profils connus. ') + (m.asked ? 'Demandé : ' + nm(m.asked) + ', en attente.' : replay ? '' : m.can ? 'Les modes grisés ne sont pas disponibles.' : "Changement depuis le dashboard : pas encore disponible dans le jumeau."));
+  }
+  $('drive').innerHTML = c.type ? `<dt>Position utilisée</dt><dd>${c.source === 'ekf' ? 'estimée (EKF)' : 'exacte (simulateur)'}</dd>${c.margin ? `<dt>Adhérence utilisée (MPC)</dt><dd>${nf(c.margin * 100)} %</dd>` : ''}` : '';
   set('predNote', c.type === 'policy' ? "L'IA pilote. Le MPC, un algorithme de commande et non une IA, montre ce qu'il ferait." : "Le MPC pilote : c'est un algorithme de commande, pas une IA. Le réseau d'imitation montre ce qu'il ferait à sa place.");
 }
 
@@ -191,6 +198,8 @@ function drawVision() {
   $('classes').innerHTML = v.share ? v.share.map((s, i) => [s, R.seg[i]]).filter(a => a[0] > .005).sort((a, b) => b[0] - a[0]).map(([s, c]) => `<li><i style="background:${c.color}"></i>${c.name} ${nf(s * 100)} %</li>`).join('') : '';
   if (v.ms == null) $('img2').removeAttribute('src');
 }
+$('modes').onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (k && !e.target.disabled) ws.send(JSON.stringify({mode: k})); };
+$('gpsB').onclick = () => { $('gpsB').disabled = true; ws.send(JSON.stringify({gps: cfg.gps.on === false})); };
 $('unet').onclick = () => ws.send(JSON.stringify({unet: !(vision && vision.running)}));
 
 // ---------- rejeu

@@ -37,7 +37,8 @@
       <h2>Réglages <small>valeurs du simulateur</small></h2>
       <dl id="setup" class="setup"></dl>
       <p class="note" id="setupNote">Choix automatique des réglages par l'IA : pas encore branché.</p>
-      <h3>Pilotage</h3>
+      <h3>Mode de conduite</h3>
+      <div id="modes" role="group" aria-label="Mode de conduite"></div><p class="note" id="modeNote"></p>
       <dl id="drive"></dl>
     </section>
   </aside>
@@ -77,7 +78,8 @@
       <div class="gg"><canvas id="gg" aria-label="Accélérations"></canvas>
         <dl><dt>Longitudinal</dt><dd id="ax">–</dd><dt>Latéral</dt><dd id="ay">–</dd><dt>Braquage</dt><dd id="st">–</dd><dt>Charge avant</dt><dd id="fzf">–</dd><dt>Charge arrière</dt><dd id="fzr">–</dd></dl></div>
       <h3>Localisation</h3>
-      <dl><dt>Écart EKF / position exacte</dt><dd id="ee">–</dd><dt>Erreur moyenne sur 10 s</dt><dd id="er">–</dd></dl>
+      <div class="gps"><span id="gpsS">GPS : –</span><button class="btn" id="gpsB" disabled>Couper le GPS</button></div>
+      <dl><dt>Relais LiDAR</dt><dd id="lid">–</dd><dt>Écart EKF / position exacte</dt><dd id="ee">–</dd><dt>Erreur moyenne sur 10 s</dt><dd id="er">–</dd></dl>
     </section>
     <section class="card grow">
       <h2>Chrono <small id="lapN"></small></h2>

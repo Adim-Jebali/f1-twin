@@ -1,6 +1,7 @@
 """Dashboard local du jumeau F1 (Monza) : lit les topics ROS 2 et les pousse au navigateur (WebSocket, 127.0.0.1).
 
-Lecture seule vis-à-vis du jumeau : aucun topic de commande publié, aucun paramètre modifié.
+Le dashboard ne commande pas la voiture. Seules écritures possibles, sur clic : couper ou
+rétablir le GPS dans l'EKF, et demander un mode de conduite au contrôleur (quand il le propose).
 Usage : ./lancer.sh   puis http://localhost:5180
 """
 import argparse
@@ -27,9 +28,10 @@ import tornado.web
 import tornado.websocket
 import yaml
 from f1_msgs.msg import VehicleState
-from geometry_msgs.msg import Vector3Stamped
+from geometry_msgs.msg import PoseWithCovarianceStamped, Vector3Stamped
 from nav_msgs.msg import Odometry
-from rcl_interfaces.srv import GetParameters, ListParameters
+from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
+from rcl_interfaces.srv import GetParameters, ListParameters, SetParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from std_msgs.msg import Float64
@@ -55,6 +57,16 @@ VEH_KEYS = ["vehicle.mass", "vehicle.iz", "vehicle.lf", "vehicle.lr", "vehicle.h
             "powertrain.c_roll", "powertrain.brake_scale", "tyre.traction_scale", "tyre.mu", "tyre.B", "tyre.C",
             "tyre.E"]
 N_PRED, PRED_DT = 15, 0.1
+
+# Interrupteur GPS : paramètre booléen dynamique de l'EKF (relu à chaque mesure GNSS).
+GPS_NODE, GPS_PARAM = "ekf_localization", "use_gnss"
+
+# Modes de conduite. Le mode demandé passe par des paramètres du nœud controller, s'ils existent :
+# driving_mode (demandé), driving_mode_active, driving_modes_available. Sinon le mode actif est reconnu en comparant
+# les réglages lus aux profils du projet, et le sélecteur reste désactivé.
+MODES = [("mpc_qualif", "MPC qualif", "controller_mpc_qualif.yaml"), ("mpc_robust", "MPC robuste", "controller_mpc_robust.yaml"),
+         ("mpc_safe", "MPC sûr", "controller_mpc_sur.yaml"), ("imitation", "IA d'imitation", None),
+         ("hybrid", "Hybride MPC + RL", None)]
 
 
 def rnd(x, n=3):
@@ -115,6 +127,9 @@ class Laps:
 
     def __init__(self, ref):
         self.ref = ref
+        self.new_session()
+
+    def new_session(self):        # simulateur relancé ou réinitialisé : les tours précédents ne sont plus comparables
         self.last = self.best = None
         self.count = 0
         self.reset()
@@ -127,11 +142,17 @@ class Laps:
         self.splits = []
         self.trace = []           # (s, t) du tour en cours
 
-    def update(self, s, ey, t, limit):
+    def update(self, s, ey, t, limit, v):
         """Retourne True si un tour chronométré vient de se terminer."""
         L, done = self.ref.length, False
         if self.prev is not None:
             ps, pt = self.prev
+            # saut de position ou coupure de signal (pas un vrai passage de ligne)
+            jump = min(abs(s - ps), L - abs(s - ps))
+            if not 0 <= t - pt < 1.0 or jump > 15 + 1.5 * v * (t - pt):
+                self.new_session()
+                self.prev = (s, t)
+                return False
             ds = s - ps
             if ds < -0.5 * L:
                 f = (L - ps) / max(1e-6, ds + L)
@@ -144,9 +165,8 @@ class Laps:
                     if self.off == 0 and (self.best is None or lap < self.best["time"]):
                         self.best = self.last
                     done = True
-                self.t0, self.off, self.splits, self.trace = tc, 0, [], []
-            elif abs(ds) > 100:   # téléportation : simulateur réinitialisé
-                self.reset()
+                # départ arrêté : pas un tour lancé, donc pas chronométré
+                self.t0, self.off, self.splits, self.trace = (tc if v > 30 else None), 0, [], []
             elif self.t0 is not None and len(self.splits) < 2 and ps < self.ref.sector_s[len(self.splits)] <= s:
                 b = self.ref.sector_s[len(self.splits)]
                 self.splits.append(pt + (b - ps) / max(1e-6, ds) * (t - pt) - self.t0)
@@ -242,6 +262,14 @@ class Twin:
         for name in ("controller", "f1_dynamics"):
             self.clients[name] = (n.create_client(ListParameters, f"/{name}/list_parameters"),
                                   n.create_client(GetParameters, f"/{name}/get_parameters"))
+        self.gnss, self.lidar_wall = None, 0.0
+        n.create_subscription(PoseWithCovarianceStamped, "localization/lidar_pose",
+                              lambda m: setattr(self, "lidar_wall", time.time()), q)
+        self.gps_get = n.create_client(GetParameters, f"/{GPS_NODE}/get_parameters")
+        self.gps_set = n.create_client(SetParameters, f"/{GPS_NODE}/set_parameters")
+        self.mode_set = n.create_client(SetParameters, "/controller/set_parameters")
+        self.mode_view = None
+        n.create_timer(1.0, self.poll_gps)
         n.create_timer(3.0, self.poll_params)
         self.alive = True
         threading.Thread(target=self.spin, daemon=True).start()
@@ -265,7 +293,8 @@ class Twin:
         t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
         with self.lock:
             self.frenet = (m.vector.x, m.vector.y, m.vector.z)
-            if self.laps.update(m.vector.x, m.vector.y, t, float(self.ctrl.get("monitor.off_track_ey", 7.0))):
+            if self.laps.update(m.vector.x, m.vector.y, t, float(self.ctrl.get("monitor.off_track_ey") or 7.0),
+                                self.state[1].vx if self.state else 0.0):
                 self.save_lap()
 
     def on_ekf(self, m):
@@ -300,7 +329,7 @@ class Twin:
         d = {}
         for k, v in zip(names, fut.result().values):
             d[k] = {1: v.bool_value, 2: v.integer_value, 3: v.double_value, 4: v.string_value,
-                    8: list(v.double_array_value)}.get(v.type)
+                    8: list(v.double_array_value), 9: list(v.string_array_value)}.get(v.type)
         old = self.ctrl if name == "controller" else self.veh
         if name == "controller":
             self.ctrl = d
@@ -308,6 +337,8 @@ class Twin:
             self.veh = d
             self.veh0 = self.veh0 or d
         self.cfg_wall = time.time()
+        if name == "controller" and (d != old or self.mode_view is None):
+            self.mode_view = self.modes()
         if d != old and self.ctrl and self.veh:
             try:
                 ctrl = self.ctrl
@@ -317,6 +348,50 @@ class Twin:
                 self.predictor.configure(ctrl, self.veh)
             except (KeyError, OSError, TypeError) as e:
                 print("prévisions indisponibles :", repr(e), file=sys.stderr)
+
+    # ---- GPS
+    def poll_gps(self):
+        if not self.gps_get.service_is_ready():
+            self.gnss = None
+            return
+
+        def done(f):
+            v = f.result().values
+            self.gnss = v[0].bool_value if v and v[0].type == ParameterType.PARAMETER_BOOL else None
+        self.gps_get.call_async(GetParameters.Request(names=[GPS_PARAM])).add_done_callback(done)
+
+    def set_gps(self, on):
+        if not self.gps_set.service_is_ready():
+            return
+        v = ParameterValue(type=ParameterType.PARAMETER_BOOL, bool_value=on)
+        self.gps_set.call_async(SetParameters.Request(parameters=[Parameter(name=GPS_PARAM, value=v)])) \
+            .add_done_callback(lambda f: self.poll_gps())
+
+    # ---- modes de conduite
+    def modes(self):
+        c = self.ctrl
+        avail = c.get("driving_modes_available")
+        active, asked = c.get("driving_mode_active"), c.get("driving_mode")
+        if c and not active:
+            if c.get("type") == "policy":
+                active = "imitation"
+            for key, _, f in MODES:
+                p = WS / "src/f1_control/config" / (f or "-")
+                if c.get("type") == "mpc" and p.exists():
+                    ref = flatten(yaml.safe_load(open(p))["controller"]["ros__parameters"])
+                    if all(np.allclose(c.get(k, 0), ref[k]) for k in ref if k.startswith("mpc.")):
+                        active = key
+                        break
+        return dict(active=active, asked=asked if asked != active else None, can=bool(avail),
+                    list=[dict(key=k, name=n, ok=k in (avail or [])) for k, n, _ in MODES])
+
+    def set_mode(self, key):
+        cl = self.mode_set
+        if key not in (self.ctrl.get("driving_modes_available") or []) or not cl.service_is_ready():
+            return
+        v = ParameterValue(type=ParameterType.PARAMETER_STRING, string_value=key)
+        cl.call_async(SetParameters.Request(parameters=[Parameter(name="driving_mode", value=v)])) \
+            .add_done_callback(lambda f: self.poll_params())
 
     # ---- prévisions
     def predict_loop(self):
@@ -466,7 +541,9 @@ class Twin:
                     raceline=Path(c["raceline_csv"]).name if c.get("raceline_csv") else None,
                     horizon=(c["mpc.horizon"] * c["mpc.dt"]) if c.get("mpc.horizon") else None,
                     margin=c.get("mpc.friction_margin"), zones=c.get("mpc.zone_scale"), setup=setup,
-                    rho=v.get("aero.rho"), lap_topic=rnd(self.lap_topic), domain=os.environ.get("ROS_DOMAIN_ID", "0"))
+                    rho=v.get("aero.rho"), modes=self.mode_view if c else None, gps=dict(on=self.gnss, can=self.gnss is not None,
+                                                      lidar=time.time() - self.lidar_wall < 1),
+                     lap_topic=rnd(self.lap_topic), domain=os.environ.get("ROS_DOMAIN_ID", "0"))
 
 
 def flatten(d, p=""):
@@ -519,6 +596,10 @@ class Socket(tornado.websocket.WebSocketHandler):
             self.want_cam = bool(d["cam"])
         if isinstance(d, dict) and "unet" in d:
             self.unet.set(bool(d["unet"]))
+        if isinstance(d, dict) and isinstance(d.get("gps"), bool):
+            self.twin.set_gps(d["gps"])
+        if isinstance(d, dict) and isinstance(d.get("mode"), str):
+            self.twin.set_mode(d["mode"])
         self.sync()
 
     def sync(self):
@@ -554,7 +635,9 @@ class Replay(tornado.web.RequestHandler):
 
 
 def twin_domain():
-    """Domaine ROS du jumeau en cours, lu dans l'environnement de f1_dynamics_node."""
+    """Domaine ROS du jumeau en cours, lu dans l'environnement de f1_dynamics_node (F1_DOMAIN pour l'imposer)."""
+    if os.environ.get("F1_DOMAIN"):
+        return os.environ["F1_DOMAIN"]
     for d in Path("/proc").iterdir():
         try:
             if d.name.isdigit() and (d / "comm").read_text().startswith("f1_dynamics"):
