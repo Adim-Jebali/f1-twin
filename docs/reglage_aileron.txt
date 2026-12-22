@@ -1,0 +1,8 @@
+aileron -15% : ClA 2.27 CdA 0.973 -> QSS 74.884 s, V max 368 km/h
+aileron -8% : ClA 2.47 CdA 1.085 -> QSS 75.032 s, V max 357 km/h
+aileron +0% : ClA 2.67 CdA 1.196 -> QSS 75.251 s, V max 346 km/h
+aileron +7% : ClA 2.87 CdA 1.307 -> QSS 75.584 s, V max 337 km/h
+aileron +15% : ClA 3.07 CdA 1.419 -> QSS 75.941 s, V max 328 km/h
+aileron +22% : ClA 3.27 CdA 1.530 -> QSS 76.316 s, V max 321 km/h
+aileron +30% : ClA 3.47 CdA 1.642 -> QSS 76.701 s, V max 313 km/h
+calibré : 75.251 s | optimum : aileron -15% (ClA 2.27, CdA 0.973) -> 74.884 s (-0.367 s)

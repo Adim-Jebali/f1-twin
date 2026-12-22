@@ -583,3 +583,16 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - lidar_localizer vide son historique si le temps recule ou fait un saut de plus d'1 s ;
   - l'EKF rejette un recalage LiDAR à plus de `lidar_gate_m` (3 m) et publie `localization/lidar_rejects`.
   - Cause traitée : un départ raté (prior périmé quand le jumeau est relancé avec le localisateur déjà lancé).
+
+## 38. Réglage aileron par optimiseur (scripts/optimize_setup.py, docs/reglage_aileron.png)
+- Niveau d'aileron w ∈ [−15 %, +30 %] d'appui autour du réglage calibré, fixe pendant le tour.
+  - Compromis borné : chaque N d'appui ajouté coûte 1/1,8 N de traînée (efficacité marginale 1,8).
+  - Évaluation par QSS (avec ERS) sur la ligne speedfit96.
+- Résultat :
+  - le temps décroît de façon monotone quand on enlève de l'appui ; **optimum en butée basse (−15 % : ClA 2,27, CdA 0,973), soit −0,37 s en QSS**, V max 368 km/h (VER 348) ;
+  - +30 % d'appui coûte +1,45 s.
+  - Conforme à la pratique réelle : à Monza, on court avec l'appui minimal.
+- Limites :
+  - le QSS ne modélise ni l'équilibre avant/arrière ni la répartition de freinage. Ces deux réglages restent à évaluer avec le modèle dynamique (f1_gym), ce qui demande une API pour les changer ;
+  - le gain est à confirmer par OCP + réglage robuste du MPC pour ce réglage, non fait.
+- Moins d'appui veut aussi dire moins de marge en virage rapide : à vérifier avec robustness.py avant d'adopter ce réglage.
