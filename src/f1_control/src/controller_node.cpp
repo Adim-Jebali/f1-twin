@@ -1,4 +1,4 @@
-// Nœud controller : pure pursuit + profil de vitesse de la raceline. Chronomètre aussi les tours
+// Nœud controller : MPC LTV (par défaut) ou pure pursuit + profil de vitesse de la raceline. Chronomètre aussi les tours
 // (passage de la ligne = retour de l'indice raceline vers 0) et compte les sorties de piste (|ey| > limite).
 #include <chrono>
 #include <cmath>
@@ -7,6 +7,8 @@
 
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "f1_control/pure_pursuit.hpp"
+#include "f1_control/mpc.hpp"
+#include <functional>
 #include "f1_msgs/msg/control_cmd.hpp"
 #include "f1_msgs/msg/vehicle_state.hpp"
 #include "geometry_msgs/msg/vector3_stamped.hpp"
@@ -41,9 +43,41 @@ public:
     if (csv.empty() || csv[0] != '/') {
       csv = ament_index_cpp::get_package_share_directory("f1_track") + "/data/" + csv;
     }
-    pp_ = std::make_unique<PurePursuit>(Raceline::from_csv(csv), p);
-    RCLCPP_INFO(get_logger(), "raceline : %zu points, %.1f m, vitesse visée %.0f %%",
-      pp_->raceline().points().size(), pp_->raceline().length(), 100.0 * p.speed_scale);
+    const std::string type = declare_parameter("type", std::string("mpc"));
+    Raceline line = Raceline::from_csv(csv);
+    n_points_ = line.points().size();
+    RCLCPP_INFO(get_logger(), "contrôleur %s, raceline %s : %zu points, %.1f m",
+      type.c_str(), csv.c_str(), n_points_, line.length());
+    if (type == "mpc") {
+      MpcParams m;
+      m.horizon = declare_parameter("mpc.horizon", m.horizon);
+      m.dt = declare_parameter("mpc.dt", m.dt);
+      m.mass = declare_parameter("vehicle.mass", m.mass);
+      m.iz = declare_parameter("vehicle.iz", m.iz);
+      m.lf = declare_parameter("vehicle.lf", m.lf);
+      m.lr = declare_parameter("vehicle.lr", m.lr);
+      m.mu = declare_parameter("vehicle.mu", m.mu);
+      m.cla = declare_parameter("vehicle.cla", m.cla);
+      m.q_ey = declare_parameter("mpc.q_ey", m.q_ey);
+      m.q_epsi = declare_parameter("mpc.q_epsi", m.q_epsi);
+      m.q_r = declare_parameter("mpc.q_r", m.q_r);
+      m.r_u = declare_parameter("mpc.r_u", m.r_u);
+      m.r_delta = declare_parameter("mpc.r_delta", m.r_delta);
+      m.stiffness_scale = declare_parameter("mpc.stiffness_scale", m.stiffness_scale);
+      m.friction_margin = declare_parameter("mpc.friction_margin", m.friction_margin);
+      m.max_steer = p.max_steer;
+      m.max_steer_rate = p.max_steer_rate;
+      m.speed_scale = p.speed_scale;
+      m.kp_speed = declare_parameter("mpc.kp_speed", m.kp_speed);
+      m.ki_speed = p.ki_speed;
+      m.ax_ff_gain = p.ax_ff_gain;
+      m.brake_preview = declare_parameter("mpc.brake_preview", m.brake_preview);
+      auto mpc = std::make_shared<Mpc>(std::move(line), m);
+      compute_ = [mpc](const VehicleSnapshot & v, double dt) {return mpc->compute(v, dt);};
+    } else {
+      auto pp = std::make_shared<PurePursuit>(std::move(line), p);
+      compute_ = [pp](const VehicleSnapshot & v, double dt) {return pp->compute(v, dt);};
+    }
 
     cmd_pub_ = create_publisher<f1_msgs::msg::ControlCmd>("control_cmd", 10);
     lap_pub_ = create_publisher<std_msgs::msg::Float64>("lap_time", rclcpp::QoS(10).transient_local());
@@ -67,7 +101,7 @@ private:
   {
     if (!state_) {return;}
     const auto & s = *state_;
-    const Command c = pp_->compute({s.x, s.y, s.psi, s.vx, s.delta}, 1.0 / rate_);
+    const Command c = compute_({s.x, s.y, s.psi, s.vx, s.delta, s.vy, s.r}, 1.0 / rate_);
     f1_msgs::msg::ControlCmd m;
     m.header.stamp = now();
     m.steer_rate = c.steer_rate;
@@ -78,7 +112,7 @@ private:
 
   void lap_timing(std::size_t idx, const rclcpp::Time & t)
   {
-    const std::size_t n = pp_->raceline().points().size();
+    const std::size_t n = n_points_;
     if (last_idx_ && *last_idx_ > n * 9 / 10 && idx < n / 10) {  // passage de la ligne
       if (lap_start_) {
         const double lap = (t - *lap_start_).seconds();
@@ -94,7 +128,8 @@ private:
     last_idx_ = idx;
   }
 
-  std::unique_ptr<PurePursuit> pp_;
+  std::function<Command(const VehicleSnapshot &, double)> compute_;
+  std::size_t n_points_{0};
   std::optional<f1_msgs::msg::VehicleState> state_;
   std::optional<std::size_t> last_idx_;
   std::optional<rclcpp::Time> lap_start_;

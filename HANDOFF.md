@@ -327,3 +327,19 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
 8. Rapport, vidéo de démo, préparation du dépôt GitHub
 
 Bonus plus tard : course à plusieurs voitures, MATLAB.
+
+## 18. MPC branché dans le jumeau (22/12, ~03h30)
+- `f1_control/mpc.{hpp,cpp}` : MPC LTV sur le modèle bicyclette dynamique en erreur [ey, epsi, vy, r, delta].
+  - Rigidités Pacejka B·C·mu·Fz avec l'appui aéro, discrétisation par 10 sous-pas.
+  - QP condensé, N 30 × 50 ms, contraintes de boîte sur le braquage et sa vitesse, ADMM maison (forme OSQP) à chaud.
+  - Longitudinal : feedforward ax + PI, avec limiteur de traction par cercle d'adhérence (a_y = v·r).
+- Le nœud controller choisit `type: mpc | pure_pursuit`. Config `controller_mpc.yaml`, ligne `raceline_mintime.csv`.
+- twin.launch.py : arguments `dyn_params` (défaut f1_monza_mintime.yaml) et `ctrl_params` (défaut controller_mpc.yaml).
+- Tests :
+  - `test_closed_loop` contient un test MPC à 100 % sur la ligne temps minimal : tour 83,6 s, écart moyen 0,28 m, max 2,4 m ;
+  - pure pursuit plafonné à 90 % ;
+  - la ligne QSS fait partir la voiture en tête-à-queue à la Roggia à 100 %, car la vitesse QSS dans les chicanes est surestimée.
+- **En direct (ROS 2), 4 tours : 1:23,483 / 1:23,539 / 1:23,447 / 1:23,418, 0 sortie de piste.**
+- Écart restant avec la ligne OCP (80,87 s) : retard en vitesse sur les droites (environ 4 m/s). Piste : MPC longitudinal intégré, ou feedforward de force depuis l'OCP.
+- `unity/COLCON_IGNORE` ajouté (colcon voyait un paquet Unity). Toujours construire avec `colcon build --base-paths src`.
+- StreamingAssets/raceline.csv = ligne temps minimal (panneaux de freinage recalculés au lancement d'Unity).

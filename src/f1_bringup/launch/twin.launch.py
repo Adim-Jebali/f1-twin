@@ -19,8 +19,8 @@ def _start_pose(csv_path):
 
 
 def generate_launch_description():
-    dyn_cfg = os.path.join(get_package_share_directory("f1_dynamics"), "config", "f1_monza_calibrated.yaml")
-    ctrl_cfg = os.path.join(get_package_share_directory("f1_control"), "config", "pure_pursuit.yaml")
+    dyn_cfg = LaunchConfiguration("dyn_params")
+    ctrl_cfg = LaunchConfiguration("ctrl_params")
     track_csv = os.path.join(get_package_share_directory("f1_track"), "data", "monza.csv")
     x0, y0, psi0 = _start_pose(track_csv)
     sens_cfg = os.path.join(get_package_share_directory("f1_sensors"), "config", "proprio_sensors.yaml")
@@ -29,7 +29,13 @@ def generate_launch_description():
     sensors_on = IfCondition(LaunchConfiguration("sensors"))
     return LaunchDescription([
         DeclareLaunchArgument("use_sim_time", default_value="false"),
-        DeclareLaunchArgument("controller", default_value="true", description="lancer le pure pursuit"),
+        DeclareLaunchArgument("dyn_params", description="paramètres du modèle dynamique",
+                              default_value=os.path.join(get_package_share_directory("f1_dynamics"),
+                                                         "config", "f1_monza_mintime.yaml")),
+        DeclareLaunchArgument("ctrl_params", description="contrôleur : controller_mpc.yaml ou pure_pursuit.yaml",
+                              default_value=os.path.join(get_package_share_directory("f1_control"),
+                                                         "config", "controller_mpc.yaml")),
+        DeclareLaunchArgument("controller", default_value="true", description="lancer le contrôleur (MPC par défaut)"),
         DeclareLaunchArgument("sensors", default_value="true", description="capteurs IMU/GNSS/roue + EKF"),
         Node(package="f1_track", executable="track_server_node", name="track_server",
              parameters=[{"track_csv": track_csv, "use_sim_time": use_sim_time}]),
