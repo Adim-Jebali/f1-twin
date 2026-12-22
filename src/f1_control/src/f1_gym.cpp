@@ -89,6 +89,13 @@ void f1g_set_setup(void * h, const double * p)
   e->mpc = std::make_unique<f1_control::Mpc>(e->line, e->mp);
 }
 
+// état brut [x, y, psi, vx, vy, r, delta] (pour des contrôleurs externes, ex. prototype MPCC)
+void f1g_state(void * h, double * out)
+{
+  auto * e = static_cast<Env *>(h);
+  for (int k = 0; k < 7; ++k) {out[k] = e->s[k];}
+}
+
 void f1g_destroy(void * h) {delete static_cast<Env *>(h);}
 
 int f1g_obs_dim() {return f1_control::kObsDim;}
