@@ -134,7 +134,7 @@ function texts() {
   const f = F; if (!f) return;
   set('v', nf(f.v)); set('vv', nf(f.ver_v)); const a = Math.max(0, f.thr), b = Math.max(0, -f.thr); set('thT', nf(a * 100) + ' %'); set('brT', nf(b * 100) + ' %'); $('th').style.width = a * 100 + '%'; $('br').style.width = b * 100 + '%';
   set('ax', sg(f.ax, 1) + ' g'); set('ay', nf(Math.abs(f.ay), 1) + ' g'); set('st', nf(Math.abs(f.delta) * 57.2958, 1) + '° ' + (Math.abs(f.delta) < .002 ? '' : f.delta > 0 ? 'g.' : 'd.')); set('fzf', nf(f.fzf / 1000, 1) + ' kN'); set('fzr', nf(f.fzr / 1000, 1) + ' kN');
-  set('ee', f.ekf && f.ekf.err != null ? nf(f.ekf.err * 100) + ' cm' : '–'); set('er', f.ekf && f.ekf.rmse != null ? nf(f.ekf.rmse * 100) + ' cm' : '–');
+  const cm = e => e == null ? '–' : e < 1 ? nf(e * 100) + ' cm' : nf(e, 1) + ' m', E = f.ekf || {}; set('ee', cm(E.err)); set('er', cm(E.rmse)); $('ee').style.color = E.err > 2 ? '#ff8d8d' : '';
   set('where', place(f.s)); set('dist', nf(f.s) + ' m sur ' + nf(R.length));
   const L = f.lap, sec = L.last ? L.last.sectors : null; set('cur', L.cur == null ? 'En attente' : lapT(L.cur).slice(0, -2)); set('lapN', L.cur == null ? 'au passage de la ligne' : 'tour ' + L.n);
   const dl = $('dl'); set('dl', L.delta == null ? '' : sg(L.delta, 2) + ' s / VER'); dl.style.color = L.delta == null ? '' : L.delta <= 0 ? '#3fcf56' : '#ff8d8d';
@@ -157,10 +157,10 @@ function texts2() {
   if ($('modes').k !== key) {
     $('modes').k = key; const nm = k => (m.list.find(x => x.key === k) || {name: k}).name;
     $('modes').innerHTML = m ? m.list.map(x => { const a = x.key === m.active, q = x.key === m.asked; return `<button data-k="${x.key}" class="${a ? 'act' : q ? 'ask' : x.ok ? '' : 'no'}" ${replay || !x.ok || a && !m.asked ? 'disabled' : ''} aria-pressed="${a}" title="${a ? 'Mode actif' : q ? 'Demandé' : x.ok ? '' : 'Indisponible'}">${x.name}</button>`; }).join('') : '';
-    set('modeNote', !m ? 'Contrôleur arrêté.' : (m.active ? 'Actif : ' + nm(m.active) + '. ' : 'Réglage actif hors des profils connus. ') + (m.asked ? 'Demandé : ' + nm(m.asked) + ', en attente.' : replay ? '' : m.can ? 'Les modes grisés ne sont pas disponibles.' : "Changement depuis le dashboard : pas encore disponible dans le jumeau."));
+    set('modeNote', !m ? 'Contrôleur arrêté.' : (m.active ? '' : 'Réglage actif hors des profils connus. ') + (m.asked ? 'Demandé : ' + nm(m.asked) + ', en attente.' : replay ? '' : m.can ? 'Les modes grisés ne sont pas disponibles.' : 'Choix pas encore disponible dans le jumeau.'));
   }
   $('drive').innerHTML = c.type ? `<dt>Position utilisée</dt><dd>${c.source === 'ekf' ? 'estimée (EKF)' : 'exacte (simulateur)'}</dd>${c.margin ? `<dt>Adhérence utilisée (MPC)</dt><dd>${nf(c.margin * 100)} %</dd>` : ''}` : '';
-  set('predNote', c.type === 'policy' ? "L'IA pilote. Le MPC, un algorithme de commande et non une IA, montre ce qu'il ferait." : "Le MPC pilote : c'est un algorithme de commande, pas une IA. Le réseau d'imitation montre ce qu'il ferait à sa place.");
+  set('predNote', c.type === 'policy' ? "L'IA pilote. Le MPC, un algorithme de commande et non une IA, montre ce qu'il ferait." : "Le MPC est un algorithme de commande, pas une IA. L'IA montre ce qu'elle ferait à sa place.");
 }
 
 // ---------- flux

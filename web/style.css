@@ -63,3 +63,4 @@ figure{display:flex;flex-direction:column;min-height:0;gap:6px}figure img{flex:1
 #modes{display:flex;flex-wrap:wrap;gap:6px}#modes button{background:#1d2026;color:var(--ink);border:1px solid #343943;border-radius:7px;padding:4px 9px;font:13px inherit;font-family:inherit;cursor:pointer}
 #modes button:disabled{cursor:not-allowed;color:var(--ink2)}#modes button.act{border-color:var(--mpc);background:#16304d;color:var(--ink)}#modes button.ask{border:1px dashed #ffb454;color:var(--ink)}#modes button.no{opacity:.6}
 #modeNote{margin:6px 0 10px}
+.setup{gap:3px 10px}#setup+.note{margin-top:7px}aside h3{margin-top:10px;padding-top:9px}*{scrollbar-width:thin;scrollbar-color:#343943 transparent}
