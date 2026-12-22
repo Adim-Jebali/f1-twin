@@ -288,3 +288,14 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
 - Tests colcon : 23/23. En direct : **RMSE position 8,4 cm**, max 0,92 m (pendant la convergence initiale).
 - Astuce : si `ros2 topic` plante (`!rclpy.ok()`), faire `ros2 daemon stop`.
 - Restent : LiDAR 3D, caméra RGB et segmentation dans Unity (ROS-TCP), puis le recalage LiDAR dans l'EKF.
+
+## 15. Capteurs extéroceptifs Unity (22/12, nuit)
+- `Assets/Scripts/SensorSuite.cs`, ajouté à la voiture par TwinBootstrap :
+  - LiDAR 32 × 1024 (RaycastCommand, MeshColliders ajoutés au décor) → /sensors/lidar/points (PointCloud2 xyz + intensité, lidar_link) ;
+  - caméra RGB 640×360 → /sensors/camera/image_raw ;
+  - segmentation → /sensors/segmentation/image_raw : shader de remplacement `Resources/F1Seg.shader`, couleur de classe par MaterialPropertyBlock, 12 classes (table `SensorSuite.Classes`).
+- Débits mesurés : environ 10 Hz chacun (`scratchpad rate.py`). Aperçu : docs/capteurs_camera_seg.png.
+- Relancer Unity : `pkill -f "Editor/Unity -projectPath"; rm -rf unity/F1Twin/Temp/__Backupscenes`, puis lancer avec `LC_ALL=C.UTF-8 DISPLAY=:1`.
+  - Sans le rm, la boîte « Recovering Scene Backups » bloque le démarrage.
+- OSM : routes et anneau coupés à moins de 8 m + demi-largeur de la ligne médiane (ils recouvraient la piste GP).
+- Calibrage temps minimal : `log_run/calib_mintime.log`. Le meilleur jeu est écrit dans `src/f1_dynamics/config/f1_monza_mintime.yaml` à la fin du Nelder-Mead.
