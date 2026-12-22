@@ -64,6 +64,21 @@ def main():
     def T(p):
         return np.c_[p, np.ones(len(p))] @ A
 
+    def split_off_track(p, clear):
+        """Coupe une polyligne là où elle passe à moins de `clear` m de la ligne médiane (évite de recouvrir la piste GP)."""
+        far = tree_c.query(p)[0] > clear
+        parts, cur = [], []
+        for q, ok in zip(p, far):
+            if ok:
+                cur.append(q)
+            elif len(cur) >= 2:
+                parts.append(np.array(cur)); cur = []
+            else:
+                cur = []
+        if len(cur) >= 2:
+            parts.append(np.array(cur))
+        return parts
+
     def fmt(p):
         return " ".join(f"{v:.1f}" for v in p.ravel())
 
@@ -100,14 +115,14 @@ def main():
             name = t.get("name") or ""
             bank = 3.5 if "Sopraelevata" in name else 0.0  # virages relevés de l'anneau de vitesse
             width = 12.0 if "Pit" in name else 10.0
-            out.append(f"R {width:.0f} {bank:.1f} {fmt(p)}")
-            n_r += 1
+            for part in split_off_track(p, 8.0 + width / 2):
+                out.append(f"R {width:.0f} {bank:.1f} {fmt(part)}")
+                n_r += 1
         elif t.get("highway") in ("service", "unclassified", "tertiary", "secondary", "residential"):
-            if tree_c.query(p)[0].min() < 10:
-                continue
             width = {"secondary": 9, "tertiary": 8, "residential": 6, "unclassified": 6}.get(t["highway"], 4)
-            out.append(f"R {width} 0 {fmt(p)}")
-            n_r += 1
+            for part in split_off_track(p, 8.0 + width / 2):
+                out.append(f"R {width} 0 {fmt(part)}")
+                n_r += 1
 
     # bois en multipolygones : on prend les anneaux extérieurs
     for e in raw["elements"]:
