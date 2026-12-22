@@ -1,0 +1,119 @@
+// libf1_gym : environnement d'apprentissage en C (ctypes), construit sur le MÊME modèle dynamique (f1_dynamics)
+// et le MÊME MPC que le jumeau. Sert à générer les démonstrations (clonage du MPC, bruit DART) et au SAC.
+// Pas de contrôle : 10 ms (100 Hz, comme le nœud controller), 10 sous-pas RK4 de 1 ms.
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <random>
+
+#include "f1_control/mpc.hpp"
+#include "f1_control/policy_features.hpp"
+#include "f1_dynamics/vehicle_model.hpp"
+
+namespace
+{
+struct Env
+{
+  f1_control::Raceline line;
+  f1_dynamics::VehicleModel model;
+  f1_control::MpcParams mp;
+  std::unique_ptr<f1_control::Mpc> mpc;
+  f1_dynamics::State s{};
+  std::size_t idx{0}, start_idx{0};
+  long hint{-1};
+  double t{0}, progress{0}, lap_time{-1};
+  bool passed_half{false};
+  std::mt19937 rng{0};
+  Env(const char * csv, const f1_dynamics::VehicleParams & vp)
+  : line(f1_control::Raceline::from_csv(csv)), model(vp) {}
+};
+
+f1_control::VehicleSnapshot snap(const f1_dynamics::State & s)
+{
+  return {s[0], s[1], s[2], s[3], s[6], s[4], s[5]};
+}
+}  // namespace
+
+extern "C" {
+
+// params : [mu, cla, cda, power_max, brake_scale, traction_scale]
+void * f1g_create(const char * csv, const double * params)
+{
+  f1_dynamics::VehicleParams vp;
+  vp.mu = params[0]; vp.cla = params[1]; vp.cda = params[2];
+  vp.power_max = params[3]; vp.brake_scale = params[4]; vp.traction_scale = params[5];
+  auto * e = new Env(csv, vp);
+  e->mp.mu = vp.mu; e->mp.cla = vp.cla; e->mp.cda = vp.cda; e->mp.power_max = vp.power_max;
+  e->mp.brake_scale = vp.brake_scale;
+  e->mpc = std::make_unique<f1_control::Mpc>(e->line, e->mp);
+  return e;
+}
+
+void f1g_destroy(void * h) {delete static_cast<Env *>(h);}
+
+int f1g_obs_dim() {return f1_control::kObsDim;}
+
+// départ en un point aléatoire de la piste (ou s0 >= 0), à vitesse_ref * speed_scale, avec décalage latéral ey0
+void f1g_reset(void * h, unsigned seed, double s0, double speed_scale, double ey0, double epsi0)
+{
+  auto * e = static_cast<Env *>(h);
+  e->rng.seed(seed);
+  const auto & pts = e->line.points();
+  std::size_t i = 0;
+  if (s0 < 0) {
+    i = std::uniform_int_distribution<std::size_t>(0, pts.size() - 1)(e->rng);
+  } else {
+    while (i + 1 < pts.size() && pts[i].s < s0) {++i;}
+  }
+  const auto & p = pts[i];
+  e->s = {p.x - std::sin(p.psi) * ey0, p.y + std::cos(p.psi) * ey0, p.psi + epsi0, speed_scale * p.v, 0, p.v * p.kappa * 0.0, 0};
+  e->s[6] = 3.6 * p.kappa;  // braquage de régime établi approché
+  e->idx = e->start_idx = i;
+  e->hint = static_cast<long>(i);
+  e->t = 0; e->progress = 0; e->lap_time = -1; e->passed_half = false;
+  e->mpc->reset();
+}
+
+void f1g_obs(void * h, float * out)
+{
+  auto * e = static_cast<Env *>(h);
+  const auto o = f1_control::policy_features(e->line, e->idx, snap(e->s));
+  std::memcpy(out, o.data(), sizeof(float) * o.size());
+}
+
+// action de l'expert (MPC) à l'état courant, normalisée comme la politique
+void f1g_expert(void * h, float * act)
+{
+  auto * e = static_cast<Env *>(h);
+  const auto c = e->mpc->compute(snap(e->s), 0.01);
+  act[0] = float(c.steer_rate / e->mp.max_steer_rate);
+  act[1] = float(c.throttle_brake);
+}
+
+// applique l'action pendant 10 ms ; info = [s parcouru, ey, v, t, lap_time] ; retourne 1 si épisode terminé
+int f1g_step(void * h, const float * act, float * reward, double * info)
+{
+  auto * e = static_cast<Env *>(h);
+  const f1_dynamics::Input u{std::clamp(double(act[0]), -1.0, 1.0) * e->mp.max_steer_rate,
+    std::clamp(double(act[1]), -1.0, 1.0), false};
+  for (int k = 0; k < 10; ++k) {e->s = e->model.step_rk4(e->s, u, 0.001);}
+  e->t += 0.01;
+  const auto & pts = e->line.points();
+  const std::size_t prev = e->idx;
+  e->idx = e->line.nearest(e->s[0], e->s[1], e->hint);
+  e->hint = static_cast<long>(e->idx);
+  double ds = pts[e->idx].s - pts[prev].s;
+  if (ds < -0.5 * e->line.length()) {ds += e->line.length();}
+  e->progress += ds;
+  const auto & q = pts[e->idx];
+  const double ey = -std::sin(q.psi) * (e->s[0] - q.x) + std::cos(q.psi) * (e->s[1] - q.y);
+  // récompense : progression (m) moins pénalités d'écart, de commande brusque ; sortie de piste = -100
+  const bool off = std::abs(ey) > 6.0 || !std::isfinite(e->s[0]) || std::abs(e->s[4]) > 15.0;
+  *reward = float(ds - 0.02 * ey * ey - 0.05 * act[0] * act[0] - (off ? 100.0 : 0.0));
+  if (e->progress > 0.5 * e->line.length()) {e->passed_half = true;}
+  if (e->passed_half && e->progress >= e->line.length() && e->lap_time < 0) {e->lap_time = e->t;}
+  info[0] = e->progress; info[1] = ey; info[2] = e->s[3]; info[3] = e->t; info[4] = e->lap_time;
+  return off ? 1 : 0;
+}
+
+}  // extern "C"

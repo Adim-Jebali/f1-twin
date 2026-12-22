@@ -11,3 +11,5 @@ unity/F1Twin/Logs/
 unity/F1Twin/UserSettings/
 data/textures_dl/
 data/*.pcd
+third_party/
+models/*.npz

@@ -8,6 +8,9 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "f1_control/pure_pursuit.hpp"
 #include "f1_control/mpc.hpp"
+#ifdef F1_HAS_POLICY
+#include "f1_control/policy.hpp"
+#endif
 #include <functional>
 #include "f1_msgs/msg/control_cmd.hpp"
 #include "f1_msgs/msg/vehicle_state.hpp"
@@ -78,6 +81,12 @@ public:
       m.accel_gain = declare_parameter("mpc.accel_gain", m.accel_gain);
       auto mpc = std::make_shared<Mpc>(std::move(line), m);
       compute_ = [mpc](const VehicleSnapshot & v, double dt) {return mpc->compute(v, dt);};
+#ifdef F1_HAS_POLICY
+    } else if (type == "policy") {
+      std::string onnx = declare_parameter("policy.onnx", std::string("policy_bc.onnx"));
+      auto pol = std::make_shared<Policy>(std::move(line), onnx, p.max_steer_rate);
+      compute_ = [pol](const VehicleSnapshot & v, double dt) {return pol->compute(v, dt);};
+#endif
     } else {
       auto pp = std::make_shared<PurePursuit>(std::move(line), p);
       compute_ = [pp](const VehicleSnapshot & v, double dt) {return pp->compute(v, dt);};
