@@ -14,6 +14,7 @@ find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(f1_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
 find_package(Eigen3 REQUIRED)
@@ -25,7 +26,7 @@ target_include_directories(pure_pursuit PUBLIC
 
 add_library(controller_component SHARED src/controller_node.cpp)
 target_link_libraries(controller_component pure_pursuit)
-ament_target_dependencies(controller_component
+ament_target_dependencies(controller_component nav_msgs
   rclcpp rclcpp_components ament_index_cpp f1_msgs geometry_msgs std_msgs)
 rclcpp_components_register_node(controller_component
   PLUGIN "f1_control::ControllerNode"

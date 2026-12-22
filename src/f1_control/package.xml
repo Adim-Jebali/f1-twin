@@ -12,6 +12,7 @@
   <depend>rclcpp_components</depend>
   <depend>f1_msgs</depend>
   <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
   <depend>std_msgs</depend>
   <exec_depend>f1_track</exec_depend>
   <test_depend>ament_cmake_gtest</test_depend>

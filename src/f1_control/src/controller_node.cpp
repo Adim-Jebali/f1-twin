@@ -16,6 +16,7 @@
 #include "f1_msgs/msg/control_cmd.hpp"
 #include "f1_msgs/msg/vehicle_state.hpp"
 #include "geometry_msgs/msg/vector3_stamped.hpp"
+#include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/float64.hpp"
 
@@ -97,8 +98,28 @@ public:
 
     cmd_pub_ = create_publisher<f1_msgs::msg::ControlCmd>("control_cmd", 10);
     lap_pub_ = create_publisher<std_msgs::msg::Float64>("lap_time", rclcpp::QoS(10).transient_local());
+    // source d'état : "sim" = état exact du simulateur ; "ekf" = pose et vitesses estimées (localization/odom),
+    // seul l'angle de braquage (capteur de direction) vient de vehicle_state
+    use_ekf_ = declare_parameter("state_source", std::string("sim")) == "ekf";
     state_sub_ = create_subscription<f1_msgs::msg::VehicleState>(
-      "vehicle_state", 10, [this](f1_msgs::msg::VehicleState::SharedPtr m) {state_ = *m;});
+      "vehicle_state", 10, [this](f1_msgs::msg::VehicleState::SharedPtr m) {
+        if (!use_ekf_) {state_ = *m; return;}
+        if (!have_ekf_ || !state_) {state_ = *m; return;}
+        state_->delta = m->delta;   // tant que l'EKF n'est pas initialisé
+      });
+    if (use_ekf_) {
+      ekf_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+        "localization/odom", 10, [this](nav_msgs::msg::Odometry::SharedPtr o) {
+          if (!state_) {return;}
+          const auto & q = o->pose.pose.orientation;
+          state_->header.stamp = o->header.stamp;
+          state_->x = o->pose.pose.position.x; state_->y = o->pose.pose.position.y;
+          state_->psi = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+          state_->vx = o->twist.twist.linear.x; state_->vy = o->twist.twist.linear.y; state_->r = o->twist.twist.angular.z;
+          have_ekf_ = true;
+        });
+      RCLCPP_INFO(get_logger(), "Commande sur l'état estimé par l'EKF (localization/odom)");
+    }
     frenet_sub_ = create_subscription<geometry_msgs::msg::Vector3Stamped>(
       "frenet_pose", 10, [this](geometry_msgs::msg::Vector3Stamped::SharedPtr m) {
         const bool off = std::abs(m->vector.y) > off_track_ey_;
@@ -155,6 +176,8 @@ private:
   rclcpp::Publisher<f1_msgs::msg::ControlCmd>::SharedPtr cmd_pub_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr lap_pub_;
   rclcpp::Subscription<f1_msgs::msg::VehicleState>::SharedPtr state_sub_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr ekf_sub_;
+  bool use_ekf_{false}, have_ekf_{false};
   rclcpp::Subscription<geometry_msgs::msg::Vector3Stamped>::SharedPtr frenet_sub_;
   rclcpp::TimerBase::SharedPtr timer_;
 };

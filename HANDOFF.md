@@ -543,3 +543,12 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - rapport, démo filmée, dépôt prêt en local.
   - Le 1:18,30 utilisait l'état exact du simulateur (le contrôleur lit `vehicle_state` publié par f1_dynamics).
 - **Phase 2** (plus tard) : réentraînement de l'IA d'imitation, MPCC, ERS, télémétrie/HUD Unity, YOLO. Pas de nouvelles voitures.
+
+## 34. Tour piloté sur l'état estimé (EKF), 22/12 12h50
+- controller_node : paramètre `state_source` = sim (défaut) | ekf.
+  - En mode ekf : pose, vx, vy et r viennent de localization/odom ; seul le braquage vient du capteur de direction (vehicle_state).
+  - Config : controller_mpc_robust_ekf.yaml.
+- **Direct, EKF IMU + GNSS RTK + vitesse roue : 1:20,341 / 1:20,351 / 1:20,360, 0 sortie de piste.**
+  - Sur l'état exact : 1:20,22, soit un coût de l'estimation de +0,13 s par tour.
+  - Erreur de position de l'EKF pendant la conduite : moyenne 10,4 cm, RMS 16,4 cm, max 1,32 m.
+- À faire ensuite : GPS coupé en plein tour avec relais LiDAR (démo filmée), puis réglage aéro par optimiseur, puis hybride MPC + RL avec comparaison.
