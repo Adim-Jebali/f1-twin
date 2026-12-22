@@ -510,3 +510,15 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - Cela explique le biais de −14 km/h au Rettifilo et à la Roggia (§29).
 - Conclusion : Monza (faible appui, peu de virages rapides) sépare mal ClA ; mu est mieux contraint (≈ 2,9-3,1).
 - Recommandation : mu ≈ 2,95 avec ClA ≈ 2,3, CdA 1,20 ; puis refaire OCP, réglage robuste et validation en direct. Non fait ici, pour garder des chiffres cohérents avec les essais en direct.
+
+## 31. Reprise après redémarrage (22/12, 10h10 heure de Tunis)
+1. `nvidia-smi` doit répondre ; sinon `sudo apt install --reinstall nvidia-driver-580` (Adim).
+2. Lancer ros_tcp_endpoint et `ros2 launch f1_bringup twin.launch.py` (profil robuste par défaut), puis Unity avec `F1_OPPONENTS=0`.
+   - Valider 4 tours du profil robuste en direct. Le profil qualif : `ctrl_params:=.../controller_mpc_qualif.yaml`.
+3. YOLO11n :
+   - relancer Unity avec `F1_OPPONENTS=3` ;
+   - vérifier que les adversaires sont visibles et ont la classe seg « voiture » ;
+   - enregistrer avec record_vision ; tirer les boîtes des composantes « voiture » qui ne touchent pas le bas de l'image (voiture ego) ;
+   - entraîner YOLO11n (pip ultralytics), export ONNX, nœud C++ dans f1_perception.
+4. Vidéo de démo (enregistrement écran Unity + RViz), puis mise à jour du rapport avec les tours en direct.
+5. Ensuite : recalage mu 2,95 / ClA 2,3 (§30) ; fusion LiDAR + IMU ; tour sur la position estimée ; MPCC ; HUD.
