@@ -1,0 +1,5 @@
+nominal                    adaptatif : 1er tour propre au tour 1, sorties 0/12, dernier 81.75, meilleur 81.75
+adhérence −5 %             adaptatif : 1er tour propre au tour 1, sorties 0/12, dernier 81.80, meilleur 81.78
+adhérence −10 %            adaptatif : 1er tour propre au tour 1, sorties 0/12, dernier 82.10, meilleur 81.89
+masse +25 kg, vent 5 m/s   adaptatif : 1er tour propre au tour 1, sorties 0/12, dernier 82.05, meilleur 82.02
+appui −5 %, adhérence −3 % adaptatif : 1er tour propre au tour 1, sorties 0/12, dernier 81.78, meilleur 81.77

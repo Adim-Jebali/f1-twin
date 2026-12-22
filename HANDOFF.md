@@ -606,3 +606,17 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - Paramètres : safety.degrade_fix_age, safety.stop_fix_age.
 - Essai en direct : GNSS et LiDAR coupés à 114 km/h → DEGRADE après 0,8 s, ARRET après 2,8 s, voiture arrêtée sur la piste, 0 sortie.
 - GNSS seul coupé : le LiDAR continue de recaler, donc OK (§36).
+
+## 40. MPC adaptatif tour après tour (scripts/adaptive_laps.py ; docs/mpc_adaptatif*.txt)
+- Règle : échelles de vitesse par zone ajustées après chaque tour.
+  - −4 % dans la zone d'une sortie, puis la zone est gelée ; −1 % si |ey| > 2,5 m ; +0,5 % si |ey| < 1,5 m.
+- **Départ « qualif »** : apprend vite mais avec des sorties pendant l'apprentissage.
+  - Masse +25 kg + vent : 1er tour propre au 3e, puis 79,35 s (robuste fixe : 80,51 ; sûr : 82,05), 2 sorties sur 12 tours.
+  - Appui −5 % / mu −3 % : 79,28 s (robuste 80,26), 5 sorties sur 12.
+  - mu −10 % : 81,72 s au mieux, 9 sorties sur 12, au niveau du profil sûr (81,97).
+  - mu −5 % : oscille, dernier tour en sortie.
+- **Départ « sûr »** : 0 sortie sur 60 tours, mais gain quasi nul en 12 tours (81,75-82,1), car le critère « zone propre » (|ey| < 1,5 m) est rarement atteint avec ce profil.
+- Conclusion :
+  - l'adaptation par zone rattrape 1 s sur les profils fixes une fois apprise, mais elle n'est pas sûre pendant l'apprentissage ;
+  - prochaine étape (phase 2) : apprentissage de l'écart de modèle (GP sur les résidus de dynamique, type BayesRace) avec estimation de mu, pour adapter le modèle du MPC et non plus seulement la vitesse visée.
+- **Règle d'exploitation** : n'arrêter que les PID que j'ai lancés, jamais `pkill -f` par nom de nœud. Le fil du dashboard fait tourner ses propres jumeaux.

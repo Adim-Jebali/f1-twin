@@ -1,0 +1,5 @@
+nominal                    fixe : qualif 78.23 | robuste 80.23 | sûr 81.82 || adaptatif : 1er tour propre au tour 1, sorties 1/12, dernier 78.20, meilleur 78.20
+adhérence −5 %             fixe : qualif sortie | robuste 80.27 | sûr 81.86 || adaptatif : 1er tour propre au tour 4, sorties 5/12, dernier sortie, meilleur 79.27
+adhérence −10 %            fixe : qualif sortie | robuste sortie | sûr 81.97 || adaptatif : 1er tour propre au tour 9, sorties 9/12, dernier 81.93, meilleur 81.72
+masse +25 kg, vent 5 m/s   fixe : qualif sortie | robuste 80.51 | sûr 82.05 || adaptatif : 1er tour propre au tour 3, sorties 2/12, dernier 79.35, meilleur 79.35
+appui −5 %, adhérence −3 % fixe : qualif sortie | robuste 80.26 | sûr 81.83 || adaptatif : 1er tour propre au tour 4, sorties 5/12, dernier 79.33, meilleur 79.28
