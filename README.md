@@ -4,9 +4,11 @@ Une Formule 1 autonome sous **ROS 2 Humble (C++)**, dans un jumeau numérique du
 
 | | Jumeau autonome | Verstappen |
 |---|---|---|
-| Tour lancé (direct, ROS 2 + Unity) | **1:20.616** (4 tours entre 1:20.6 et 1:21.1, 0 sortie de piste) | 1:18.792 |
-| Secteurs (simulation, même code) | 25.544 / 28.011 / 27.045 s | 26.262 / 26.483 / 26.047 s |
-| Tour théorique (commande optimale) | 78.18 s | |
+| Tour lancé (direct, ROS 2 + Unity) | **1:18.304** (4 tours entre 1:18.30 et 1:18.41, 0 sortie de piste) | 1:18.792 |
+| Secteurs (simulation, même code) | 25.674 / 26.460 / 26.156 s | 26.262 / 26.483 / 26.047 s |
+| Tour théorique (commande optimale) | 76.68 s | |
+
+> Le modèle véhicule est recalé sur la télémétrie de VER elle-même (temps de secteur, puis trace de vitesse). Le résultat montre que le jumeau reproduit le niveau de performance de VER ; il ne prouve pas qu'une vraie voiture autonome le battrait.
 
 ![Comparaison VER](docs/comparaison_ver.png)
 
@@ -38,7 +40,8 @@ Hors ligne (Python) : télémétrie OpenF1, calibrage, trajectoire en temps mini
 | MPC LTV en C++ (dynamique, QP condensé, ADMM, cercle d'adhérence) | 100 % de la vitesse visée, écart moyen 0.25 m |
 | Clonage du MPC (DART + DAgger) → réseau inféré en C++ | 82.22 s (= MPC) |
 | SAC initialisé par le clone | stable, sans gain sur le MPC (documenté) |
-| Hybride MPC + recherche de politique par zone | **1:20.6 en direct** |
+| Hybride MPC + recherche de politique par zone (Optuna, 250 essais ; le gain vient de là, pas du SAC) | 1:20.6 en direct |
+| Recalage aéro/adhérence sur la trace de vitesse de VER, puis nouvelle ligne et nouveau réglage hybride | **1:18.30 en direct** |
 | Segmentation U-Net MobileNetV3 | mIoU 82 % (piste 99 %), 14 ms/image en C++ CPU |
 
 Le détail de chaque étape, avec les échecs et leurs causes, est dans [HANDOFF.md](HANDOFF.md). [docs/STATE_OF_THE_ART.md](docs/STATE_OF_THE_ART.md) situe le projet par rapport aux dépôts de référence (TUMFTM, MPCC, f1tenth_gym, learn-to-race, AWSIM).
@@ -80,7 +83,7 @@ rviz2 -d install/f1_bringup/share/f1_bringup/rviz/lidar_map.rviz
 
 ## Limites connues et suite
 
-- **1.8 s d'écart avec VER**, perdues dans les virages rapides (Ascari, Parabolica, Lesmo). Le modèle calibré par temps de secteur manque d'appui et a trop peu de traînée. Suite : recalage sur la trace de vitesse complète et sensibilité de l'adhérence à la charge.
+- Le recalage sur la trace de vitesse est empirique : il néglige le transitoire des chicanes, et notre ligne n'est pas celle de VER. La sensibilité de l'adhérence à la charge n'est pas encore modélisée.
 - La simulation ne déforme pas les balayages LiDAR (rayons instantanés) ; la fusion EKF + LiDAR est encore moins précise que le LiDAR seul à haute vitesse.
 - YOLO11n, la vidéo de démo et la course à plusieurs voitures restent à faire.
 
