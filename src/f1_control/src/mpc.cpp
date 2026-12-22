@@ -139,7 +139,12 @@ Command Mpc::compute(const VehicleSnapshot & s, double dt)
 
   // Longitudinal : identique au pure pursuit (profil anticipé, feedforward ax + PI)
   const auto & ref = line_.points()[line_.advance(i, std::max(s.vx, 5.0) * p_.brake_preview)];
-  cmd.v_ref = p_.speed_scale * std::min(ref.v, r0.v);
+  const auto zone = [this](double sz) {
+      const int z = std::clamp(static_cast<int>(6.0 * sz / line_.length()), 0, 5);
+      return p_.zone_scale[z];
+    };
+  const double zs = std::min(zone(ref.s), zone(r0.s));
+  cmd.v_ref = p_.speed_scale * zs * std::min(ref.v, r0.v);
   const double err = cmd.v_ref - s.vx;
   integral_ = std::clamp(integral_ + err * dt, -20.0, 20.0);
   double thr;
@@ -148,7 +153,7 @@ Command Mpc::compute(const VehicleSnapshot & s, double dt)
     const double vx = std::max(s.vx, 5.0);
     const double aero = 0.5 * p_.rho_air * vx * vx;
     const double fz = p_.mass * 9.81 + aero * p_.cla;
-    const double a_cmd = p_.speed_scale * p_.speed_scale * ref.ax + p_.accel_gain * err + p_.ki_speed * integral_;
+    const double a_cmd = p_.speed_scale * p_.speed_scale * zs * zs * ref.ax + p_.accel_gain * err + p_.ki_speed * integral_;
     const double f_req = p_.mass * a_cmd + aero * p_.cda + p_.c_roll * fz;
     thr = f_req >= 0.0 ? f_req * vx / p_.power_max : f_req / (p_.brake_scale * p_.mu * fz);
     thr = std::clamp(thr, -1.0, 1.0);

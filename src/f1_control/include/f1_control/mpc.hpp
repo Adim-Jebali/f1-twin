@@ -12,6 +12,8 @@
 // sur u et delta, résolu par ADMM (forme OSQP) avec départ à chaud : aucune dépendance hors Eigen.
 #include <Eigen/Dense>
 
+#include <array>
+
 #include "f1_control/pure_pursuit.hpp"
 
 namespace f1_control
@@ -26,6 +28,8 @@ struct MpcParams
   // modèle longitudinal inverse (mêmes paramètres que f1_dynamics) : commande = force requise / force disponible
   double cda{1.018}, c_roll{0.012}, power_max{674732.4}, brake_scale{0.55}, accel_gain{4.0};
   bool inverse_longitudinal{true};
+  // échelle de vitesse par zone de piste (hybride MPC + RL : réglée par recherche de politique sur libf1_gym)
+  std::array<double, 6> zone_scale{{1, 1, 1, 1, 1, 1}};
   double friction_margin{0.93};  // part de l'adhérence latérale au-delà de laquelle la traction est coupée
   double stiffness_scale{0.8};  // marge sur les rigidités (saturation des pneus en limite)
   double q_ey{3.0}, q_epsi{20.0}, q_r{10.0}, r_u{0.5}, r_delta{5.0}, q_ey_terminal{10.0};

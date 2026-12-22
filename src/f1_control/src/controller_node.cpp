@@ -12,6 +12,7 @@
 #include "f1_control/policy.hpp"
 #endif
 #include <functional>
+#include <vector>
 #include "f1_msgs/msg/control_cmd.hpp"
 #include "f1_msgs/msg/vehicle_state.hpp"
 #include "geometry_msgs/msg/vector3_stamped.hpp"
@@ -79,6 +80,8 @@ public:
       m.power_max = declare_parameter("vehicle.power_max", m.power_max);
       m.brake_scale = declare_parameter("vehicle.brake_scale", m.brake_scale);
       m.accel_gain = declare_parameter("mpc.accel_gain", m.accel_gain);
+      const auto zs = declare_parameter("mpc.zone_scale", std::vector<double>(m.zone_scale.begin(), m.zone_scale.end()));
+      for (std::size_t k = 0; k < m.zone_scale.size() && k < zs.size(); ++k) {m.zone_scale[k] = zs[k];}
       auto mpc = std::make_shared<Mpc>(std::move(line), m);
       compute_ = [mpc](const VehicleSnapshot & v, double dt) {return mpc->compute(v, dt);};
 #ifdef F1_HAS_POLICY

@@ -49,6 +49,16 @@ void * f1g_create(const char * csv, const double * params)
   return e;
 }
 
+// réglages MPC : [friction_margin, q_ey, accel_gain, brake_preview, stiffness_scale, zone_scale x6]
+void f1g_set_mpc(void * h, const double * p)
+{
+  auto * e = static_cast<Env *>(h);
+  e->mp.friction_margin = p[0]; e->mp.q_ey = p[1]; e->mp.accel_gain = p[2]; e->mp.brake_preview = p[3];
+  e->mp.stiffness_scale = p[4];
+  for (int k = 0; k < 6; ++k) {e->mp.zone_scale[k] = p[5 + k];}
+  e->mpc = std::make_unique<f1_control::Mpc>(e->line, e->mp);
+}
+
 void f1g_destroy(void * h) {delete static_cast<Env *>(h);}
 
 int f1g_obs_dim() {return f1_control::kObsDim;}

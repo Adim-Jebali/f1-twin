@@ -414,3 +414,12 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
 - Latence GPU fp16 : 7,1 ms/image. Exports : models/unet_mnv3.onnx (+ .pt). Figure : docs/vision_unet.png.
 - À faire : nœud C++ d'inférence (ONNX Runtime ; TensorRT si GPU), plus de diversité (positions latérales, météo/heure), YOLO11n.
 - Nœud C++ `f1_perception/segmentation_node` (ONNX Runtime CPU, 4 threads) : **14,4 ms par image en moyenne (max 20 ms), à 9,4 Hz en direct** dans le jumeau → /perception/segmentation (mono8) et /perception/segmentation_color (RViz).
+- SAC v2 arrêté à 100 k pas (64 pas/s, entraînement CPU/GPU partagé) : stable autour de 82,2-82,7 s, sans dépasser le clone (82,22 s) ; un effondrement passager à 75 k. Conclusion : sur un expert MPC déjà proche de l'optimum, le SAC brut progresse trop lentement → hybride MPC + recherche de politique (optimisation bayésienne des réglages MPC par zone, sur libf1_gym).
+
+## 24. Hybride MPC + apprentissage (22/12, ~06h30)
+- `scripts/tune_hybrid.py` : recherche de politique (Optuna TPE, 250 essais) sur libf1_gym.
+  - Réglages : friction_margin, q_ey, accel_gain, brake_preview, stiffness_scale, plus une **échelle de vitesse par zone** (6 zones, `MpcParams::zone_scale`).
+  - Objectif robuste : tour lancé, plus 2 départs perturbés.
+- Simulation : 81,76 → **80,55 s**. Meilleur jeu écrit dans controller_mpc.yaml.
+  - Les zones 3 à 5 butent à 1,04 : le plafond peut être relevé, à valider en direct.
+- **En direct : 1:20,616 / 1:20,707 / 1:20,727 / 1:21,138, 0 sortie de piste.**
