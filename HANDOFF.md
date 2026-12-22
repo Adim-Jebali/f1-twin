@@ -402,3 +402,14 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   - libf1_gym (C, ctypes) ; clonage DART + 4 itérations DAgger → policy_bc.onnx : 82,22 s, identique en Python et en C++ ONNX Runtime (test_closed_loop) ;
   - SAC v2 en cours (log_run/train_sac.log).
   - À refaire sur la ligne unified96 une fois le SAC validé.
+
+## 23. Vision : U-Net MobileNetV3 (22/12, ~05h40)
+- `scripts/record_vision.py` : paires RGB/segmentation publiées par Unity, appariées par stamp, réduites à 320×180.
+  - Couleurs converties en 13 classes. 1500 paires dans data/vision/monza_seg_a.npz (ignoré par git).
+- `scripts/train_unet.py` : U-Net sur encodeur MobileNetV3-Large (ImageNet), prises à 1/2 … 1/32.
+  - Perte CE pondérée ENet + Dice, précision mixte, OneCycle, augmentations lumière/teinte/miroir ; 25 époques, 8 min.
+- **mIoU de validation 82,3 %** (validation = 15 % final du parcours, portion de piste non vue).
+  - Piste 99, vibreur 95, dégagement 98, herbe 96, barrière 97, bâtiment 90, végétation 96, voiture 99, ligne 85.
+  - Route OSM 51 et panneau 0 : classes trop rares.
+- Latence GPU fp16 : 7,1 ms/image. Exports : models/unet_mnv3.onnx (+ .pt). Figure : docs/vision_unet.png.
+- À faire : nœud C++ d'inférence (ONNX Runtime ; TensorRT si GPU), plus de diversité (positions latérales, météo/heure), YOLO11n.

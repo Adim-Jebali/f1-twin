@@ -13,3 +13,4 @@ data/textures_dl/
 data/*.pcd
 third_party/
 models/*.npz
+data/vision/
