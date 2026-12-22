@@ -522,3 +522,15 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
    - entraîner YOLO11n (pip ultralytics), export ONNX, nœud C++ dans f1_perception.
 4. Vidéo de démo (enregistrement écran Unity + RViz), puis mise à jour du rapport avec les tours en direct.
 5. Ensuite : recalage mu 2,95 / ClA 2,3 (§30) ; fusion LiDAR + IMU ; tour sur la position estimée ; MPCC ; HUD.
+
+## 32. Essai de correction de l'adhérence (22/12, 12h)
+- Paramètres de l'enveloppe : mu 3,13, ClA 2,03, CdA 1,204 ; bscale·mu et tscale·mu conservés.
+  - Fichiers : f1_monza_envelope.yaml, data/params_envelope96.yaml.
+- OCP : 76,03 s (transitoire 75,23) ; ligne raceline_mintime_envelope96.csv.
+- Validation (docs/validation_envelope.txt), écarts de V min :
+  - Rettifilo −14 → −8, Lesmo 2 −21 → −8 ;
+  - **mais** Roggia −2 → −23, Ascari et Lesmo 1 désormais positifs, Parabolica inchangée (+13) ;
+  - erreur moyenne |V min| 8,7 → 10,2 km/h, RMSE inchangée (~21) ;
+  - tour théorique encore plus optimiste (−2,8 s contre VER).
+- **Conclusion : correction non retenue** (fidélité globale non améliorée). Le modèle de référence reste speedfit.
+  - Le biais restant vient surtout de la ligne et des transitoires, pas du niveau d'adhérence.

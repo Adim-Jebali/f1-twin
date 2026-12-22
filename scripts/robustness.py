@@ -16,8 +16,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 sys.path.insert(0, str(Path(__file__).parent))
 from f1_gym import F1Env, ROOT, vehicle_params  # noqa: E402
 
-LINE = ROOT / "src/f1_track/data/raceline_mintime_speedfit96.csv"
-PARAMS = ROOT / "src/f1_dynamics/config/f1_monza_speedfit.yaml"
+import os  # noqa: E402
+LINE = Path(os.environ.get("LINE", ROOT / "src/f1_track/data/raceline_mintime_speedfit96.csv"))
+PARAMS = Path(os.environ.get("PARAMS", ROOT / "src/f1_dynamics/config/f1_monza_speedfit.yaml"))
+SEED = int(os.environ.get("SEED", 0))
 cfg = yaml.safe_load(open(ROOT / "src/f1_control/config/controller_mpc.yaml"))["controller"]["ros__parameters"]["mpc"]
 MPC = [cfg["friction_margin"], cfg["q_ey"], cfg["accel_gain"], cfg["brake_preview"], cfg["stiffness_scale"]] + \
     list(cfg["zone_scale"])
@@ -61,7 +63,7 @@ for name, kw in cases:
     r = run(**kw); rows.append((name, r))
     print(f"{name:24s} tour {r['lap']:7.3f} s | {r['pct']:5.1f} % | infractions {r['infr']} | sortie {r['done']} | "
           f"|ey| max {r['eymax']:.2f} m | jerk {r['jerk']:.0f} m/s³")
-rng = np.random.default_rng(0)
+rng = np.random.default_rng(SEED)
 mc = []
 for k in range(40):
     kw = dict(mu=rng.uniform(0.92, 1.03), mass=rng.uniform(1.0, 1.04), cla=rng.uniform(0.95, 1.05),
