@@ -315,3 +315,15 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
   - latéral : LTV-MPC sur [ey, epsi, vy, r], horizon 1,5 s à 50 ms, braquage borné, QP résolu par ADMM maison (Eigen) ;
   - longitudinal : anticipation par ax_ref de la trajectoire, plus PI de vitesse.
   - acados/OSQP ne sont pas installés.
+
+## 17. Feuille de route validée par Adim (22/12, 02h) : « point par point jusqu'à terminer le projet »
+1. Adhérence (fait, 78,905 s)
+2. Trajectoire temps minimal sur le contrôleur et dans Unity
+3. MPC en C++ (en cours)
+4. Carte LiDAR 3D de Monza : tour lent, fichier .pcd visible dans RViz, puis localisation LiDAR (NDT/ICP + déformation corrigée par l'IMU) dans l'EKF. Erreur mesurée à 100, 200 et 300 km/h.
+5. RL : imitation du MPC, puis SAC, puis hybride MPC+RL
+6. Vision : U-Net MobileNetV3 (segmentation), YOLO11n
+7. Comparaison finale face à VER (tour, secteurs, delta-time)
+8. Rapport, vidéo de démo, préparation du dépôt GitHub
+
+Bonus plus tard : course à plusieurs voitures, MATLAB.
