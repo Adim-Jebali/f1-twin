@@ -451,3 +451,4 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   - Le twin utilise maintenant f1_monza_speedfit.yaml et la ligne speedfit96. La sauvegarde de l'ancienne config est dans data/controller_mpc_mintime_backup.yaml.
   - Prudence : le modèle est recalé sur les données de VER lui-même (empirique : mu 2,75, transitoires des chicanes ignorés). « Battre VER » veut dire que le jumeau calibré est un peu optimiste, pas que la voiture autonome battrait VER en réel.
   - Reste : rapport final, YOLO11n, vidéo.
+- Restent : YOLO11n, vidéo de démo.
