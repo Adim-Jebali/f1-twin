@@ -27,11 +27,14 @@ def main():
     ap.add_argument("--ds", type=float, default=2.0)
     ap.add_argument("--margin", type=float, default=1.2)
     ap.add_argument("--full", action="store_true", help="tour complet périodique ; exporte data/raceline_mintime.csv")
+    ap.add_argument("--params", default=str(ROOT / "src/f1_dynamics/config/f1_monza_calibrated.yaml"))
+    ap.add_argument("--homotopy", default="",
+                    help="YAML cible : résout d'abord avec --params, puis repart à chaud vers ces paramètres (NLP non convexe)")
     ap.add_argument("--calib", type=int, default=0,
                     help="N évaluations Nelder-Mead de (mu, ClA, brake_scale) contre les secteurs de VER (avec --full)")
     a = ap.parse_args()
 
-    P = yaml.safe_load(open(ROOT / "src/f1_dynamics/config/f1_monza_calibrated.yaml"))["f1_dynamics"]["ros__parameters"]
+    P = yaml.safe_load(open(a.params))["f1_dynamics"]["ros__parameters"]
     veh, aero, pt, ty = P["vehicle"], P["aero"], P["powertrain"], P["tyre"]
     m, Iz, lf, lr = veh["mass"], veh["iz"], veh["lf"], veh["lr"]
     mu, B, C = ty["mu"], ty["B"], ty["C"]
@@ -118,6 +121,22 @@ def main():
     opti.set_initial(Fd, 5.0)
     opti.solver("ipopt", {"print_time": False}, {"max_iter": 3000, "print_level": 0, "tol": 1e-4, "acceptable_tol": 1e-3, "acceptable_iter": 10})
     sol = opti.solve()
+    if a.homotopy:
+        Q = yaml.safe_load(open(a.homotopy))["f1_dynamics"]["ros__parameters"]
+        p1 = np.array([Q["tyre"]["mu"], Q["aero"]["cla"], Q["powertrain"]["brake_scale"]])
+        warm = sol.value_variables()
+        for w in (0.25, 0.5, 0.75, 1.0):  # continuation : petits pas, repli sur l'itéré courant si échec
+            opti.set_value(par, (1 - w) * p0 + w * p1)
+            opti.set_initial(warm)
+            try:
+                sol = opti.solve()
+                warm = sol.value_variables()
+            except RuntimeError:
+                print(f"  pas w = {w} : échec IPOPT, on repart de l'itéré courant")
+                warm = opti.debug.value_variables()
+        opti.set_initial(warm)
+        sol = opti.solve()
+        print(f"Homotopie vers mu {p1[0]:.4f}, ClA {p1[1]:.3f}, brake_scale {p1[2]:.3f}")
     if a.full and a.calib:
         sol = calibrate(opti, sol, par, p0, s, vx, a, tel, a.calib)
     v = sol.value(vx) * 3.6

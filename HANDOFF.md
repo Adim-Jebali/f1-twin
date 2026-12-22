@@ -299,3 +299,19 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
   - Sans le rm, la boîte « Recovering Scene Backups » bloque le démarrage.
 - OSM : routes et anneau coupés à moins de 8 m + demi-largeur de la ligne médiane (ils recouvraient la piste GP).
 - Calibrage temps minimal : `log_run/calib_mintime.log`. Le meilleur jeu est écrit dans `src/f1_dynamics/config/f1_monza_mintime.yaml` à la fin du Nelder-Mead.
+
+## 16. Calibrage temps minimal + suivi par pure pursuit (22/12, ~02h)
+- Calibrage Nelder-Mead (30 évaluations, NLP paramétré, départs à chaud), journal `log_run/calib_mintime.log`.
+  - Meilleur : mu 2,1823, ClA 3,221, brake_scale 0,55 → **tour 78,905 s** (VER 78,792), secteurs −0,05 / +0,34 / −0,18 s, RMSE 18,5 km/h.
+  - Écrit dans `src/f1_dynamics/config/f1_monza_mintime.yaml` (corrigé à la main avec ces valeurs).
+- **NLP non convexe** : à froid, les mêmes paramètres donnent 80,87 s (autre minimum local).
+  - Ajout de `--params` et `--homotopy` (continuation 0,25 → 1, repli sur l'itéré courant) pour retrouver la bonne solution.
+  - Relancé en tâche de fond : `log_run/homotopy.log`.
+- test_closed_loop accepte maintenant les surcharges `RACELINE=<csv>` et `SPEED_SCALE=`.
+  - Pure pursuit sur la ligne temps minimal : 93,35 s à 90 % ; à 95 %, sortie de 8 m à s = 2206.
+  - Sur la ligne de courbure minimale : 91,8 s.
+  - **Conclusion : le pure pursuit est le facteur limitant → MPC.**
+- MPC prévu (choix d'expert, comme le découplage de TUM mod_vehicle_dynamics_control) :
+  - latéral : LTV-MPC sur [ey, epsi, vy, r], horizon 1,5 s à 50 ms, braquage borné, QP résolu par ADMM maison (Eigen) ;
+  - longitudinal : anticipation par ax_ref de la trajectoire, plus PI de vitesse.
+  - acados/OSQP ne sont pas installés.

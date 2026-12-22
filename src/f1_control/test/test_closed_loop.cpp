@@ -33,7 +33,8 @@ struct LapResult
 LapResult run_lap(double speed_scale)
 {
   using f1_control::Raceline;
-  const Raceline line = Raceline::from_csv(RACELINE_CSV);
+  const char * rl = std::getenv("RACELINE");  // surcharge : autre trajectoire (ex. temps minimal)
+  const Raceline line = Raceline::from_csv(rl ? rl : RACELINE_CSV);
   f1_control::PurePursuitParams pp;
   pp.speed_scale = speed_scale;
   // Surcharges pour le réglage : PP_LA_MIN, PP_LA_GAIN, PP_STEER_GAIN
@@ -73,7 +74,8 @@ LapResult run_lap(double speed_scale)
 
 TEST(ClosedLoop, PurePursuitCompletesMonzaLap)
 {
-  const LapResult r = run_lap(0.9);
+  const char * ss = std::getenv("SPEED_SCALE");
+  const LapResult r = run_lap(ss ? std::atof(ss) : 0.9);
   std::printf("[pure pursuit 90 %%] tour %.3f s, écart raceline moyen %.2f m, max %.2f m à s = %.0f m\n",
     r.time, r.mean_dev, r.max_dev, r.s_max_dev);
   ASSERT_TRUE(r.completed);
