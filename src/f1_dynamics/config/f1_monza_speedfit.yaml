@@ -1,0 +1,43 @@
+# Recalage sur la trace de vitesse VER (scripts/fit_speed_trace) : mu et ClA par régression a_y(v) aux minima des virages, CdA par la V max
+# Calibré par scripts/mintime_segment.py --full --calib (temps minimal transitoire vs secteurs VER)
+f1_dynamics:
+  ros__parameters:
+    vehicle:
+      mass: 800.0
+      iz: 1100.0
+      lf: 1.98
+      lr: 1.62
+      h_cg: 0.3
+    aero:
+      rho: 1.2
+      cla: 2.673
+      cda: 1.196
+      balance_front: 0.42
+      drs_cda_reduction: 0.1
+    powertrain:
+      power_max: 674732.4
+      brake_bias_front: 0.58
+      c_roll: 0.012
+      p_ice: 554732.4
+      brake_scale: 0.55
+    tyre:
+      mu: 2.748
+      B: 11.0
+      C: 1.45
+      E: 0.2
+      mu_load_sens: 0.052
+      traction_scale: 1.4932
+    actuators:
+      max_steer: 0.35
+      max_steer_rate: 2.0
+    sim:
+      publish_rate: 100.0
+      substeps: 10
+      cmd_timeout: 0.2
+    frame_id: map
+    child_frame_id: base_link
+    initial:
+      x: 0.0
+      y: 0.0
+      psi: 0.0
+      vx: 0.0
