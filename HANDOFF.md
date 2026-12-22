@@ -273,3 +273,18 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
 - idle-dim : true -> false ; screensaver idle-activation-enabled : true -> false
 - idle-delay était déjà 0 (jamais), veille auto 'nothing'. Inhibiteur systemd 'F1 twin' 12 h.
 - Restaurer : gsettings set org.gnome.settings-daemon.plugins.power idle-dim true ; gsettings set org.gnome.desktop.screensaver idle-activation-enabled true
+
+## 14. Capteurs proprioceptifs + EKF (22/12, nuit)
+- `f1_sensors/proprio_sensors_node` (C++) :
+  - IMU 100 Hz : gyro/accéléro, bruit blanc + biais en marche aléatoire (Allan), cap AHRS ;
+  - GNSS RTK 10 Hz : σ 2 cm, latence 50 ms ; publie NavSatFix (origine Monza) et odom en repère map ;
+  - vitesse roue : erreur d'échelle 0,3 %.
+  - Config : `f1_sensors/config/proprio_sensors.yaml`.
+- `f1_localization/ekf_node` (C++, Eigen) :
+  - état [x, y, psi, vx, vy, biais gyro], prédiction pilotée par l'IMU, forme de Joseph ;
+  - GNSS avec compensation de latence, cap AHRS à 10 Hz, vitesse roue ;
+  - publie /localization/odom et /localization/error_m (comparé à la vérité /odom).
+- Lancés par défaut dans `twin.launch.py` (argument `sensors:=true`).
+- Tests colcon : 23/23. En direct : **RMSE position 8,4 cm**, max 0,92 m (pendant la convergence initiale).
+- Astuce : si `ros2 topic` plante (`!rclpy.ok()`), faire `ros2 daemon stop`.
+- Restent : LiDAR 3D, caméra RGB et segmentation dans Unity (ROS-TCP), puis le recalage LiDAR dans l'EKF.

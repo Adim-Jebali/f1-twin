@@ -1,4 +1,4 @@
-"""Lance le twin : modèle dynamique F1 + serveur de piste (CARLA et contrôleur viendront s'y brancher)."""
+"""Lance le jumeau : piste, dynamique F1 calibrée, contrôleur, capteurs proprioceptifs (IMU, GNSS, roue) et EKF."""
 import math
 import os
 
@@ -23,10 +23,14 @@ def generate_launch_description():
     ctrl_cfg = os.path.join(get_package_share_directory("f1_control"), "config", "pure_pursuit.yaml")
     track_csv = os.path.join(get_package_share_directory("f1_track"), "data", "monza.csv")
     x0, y0, psi0 = _start_pose(track_csv)
+    sens_cfg = os.path.join(get_package_share_directory("f1_sensors"), "config", "proprio_sensors.yaml")
+    ekf_cfg = os.path.join(get_package_share_directory("f1_localization"), "config", "ekf.yaml")
     use_sim_time = LaunchConfiguration("use_sim_time")
+    sensors_on = IfCondition(LaunchConfiguration("sensors"))
     return LaunchDescription([
         DeclareLaunchArgument("use_sim_time", default_value="false"),
         DeclareLaunchArgument("controller", default_value="true", description="lancer le pure pursuit"),
+        DeclareLaunchArgument("sensors", default_value="true", description="capteurs IMU/GNSS/roue + EKF"),
         Node(package="f1_track", executable="track_server_node", name="track_server",
              parameters=[{"track_csv": track_csv, "use_sim_time": use_sim_time}]),
         Node(package="f1_dynamics", executable="f1_dynamics_node", name="f1_dynamics",
@@ -35,4 +39,8 @@ def generate_launch_description():
         Node(package="f1_control", executable="controller_node", name="controller",
              parameters=[ctrl_cfg, {"use_sim_time": use_sim_time}],
              condition=IfCondition(LaunchConfiguration("controller"))),
+        Node(package="f1_sensors", executable="proprio_sensors_node", name="proprio_sensors",
+             parameters=[sens_cfg, {"use_sim_time": use_sim_time}], condition=sensors_on),
+        Node(package="f1_localization", executable="ekf_node", name="ekf_localization",
+             parameters=[ekf_cfg, {"use_sim_time": use_sim_time}], condition=sensors_on),
     ])
