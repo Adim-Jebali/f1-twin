@@ -1,0 +1,4 @@
+segmentation:
+  ros__parameters:
+    model: /home/adim/f1_twin_ws/models/unet_mnv3.onnx
+    threads: 4

@@ -413,3 +413,4 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   - Route OSM 51 et panneau 0 : classes trop rares.
 - Latence GPU fp16 : 7,1 ms/image. Exports : models/unet_mnv3.onnx (+ .pt). Figure : docs/vision_unet.png.
 - À faire : nœud C++ d'inférence (ONNX Runtime ; TensorRT si GPU), plus de diversité (positions latérales, météo/heure), YOLO11n.
+- Nœud C++ `f1_perception/segmentation_node` (ONNX Runtime CPU, 4 threads) : **14,4 ms par image en moyenne (max 20 ms), à 9,4 Hz en direct** dans le jumeau → /perception/segmentation (mono8) et /perception/segmentation_color (RViz).
