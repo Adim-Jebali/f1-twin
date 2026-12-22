@@ -48,6 +48,7 @@ struct PurePursuitParams
 struct VehicleSnapshot
 {
   double x, y, psi, vx, delta;
+  double vy{0.0}, r{0.0};  // utilisés par le MPC dynamique
 };
 
 struct Command

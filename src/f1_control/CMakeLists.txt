@@ -16,7 +16,9 @@ find_package(f1_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
-add_library(pure_pursuit SHARED src/pure_pursuit.cpp)
+find_package(Eigen3 REQUIRED)
+add_library(pure_pursuit SHARED src/pure_pursuit.cpp src/mpc.cpp)
+target_link_libraries(pure_pursuit Eigen3::Eigen)
 target_include_directories(pure_pursuit PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -40,7 +42,8 @@ if(BUILD_TESTING)
   ament_add_gtest(test_closed_loop test/test_closed_loop.cpp)
   target_link_libraries(test_closed_loop pure_pursuit f1_dynamics::vehicle_model)
   target_compile_definitions(test_closed_loop PRIVATE
-    RACELINE_CSV="${CMAKE_CURRENT_SOURCE_DIR}/../f1_track/data/raceline.csv")
+    RACELINE_CSV="${CMAKE_CURRENT_SOURCE_DIR}/../f1_track/data/raceline.csv"
+    RACELINE_MINTIME_CSV="${CMAKE_CURRENT_SOURCE_DIR}/../f1_track/data/raceline_mintime.csv")
 endif()
 
 ament_export_include_directories(include)
