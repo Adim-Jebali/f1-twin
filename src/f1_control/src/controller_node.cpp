@@ -16,6 +16,9 @@
 #include "f1_msgs/msg/control_cmd.hpp"
 #include "f1_msgs/msg/vehicle_state.hpp"
 #include "geometry_msgs/msg/vector3_stamped.hpp"
+#include <map>
+#include <algorithm>
+#include "std_msgs/msg/string.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/float64.hpp"
@@ -83,8 +86,40 @@ public:
       m.accel_gain = declare_parameter("mpc.accel_gain", m.accel_gain);
       const auto zs = declare_parameter("mpc.zone_scale", std::vector<double>(m.zone_scale.begin(), m.zone_scale.end()));
       for (std::size_t k = 0; k < m.zone_scale.size() && k < zs.size(); ++k) {m.zone_scale[k] = zs[k];}
+      base_ = m;
+      line_ = std::make_shared<Raceline>(line);
+      // modes de conduite : profils MPC réglés (fm, q_ey, accel_gain, brake_preview, stiffness_scale, zones x6)
+      for (const auto & name : {"mpc_qualif", "mpc_robust", "mpc_safe"}) {
+        const auto v = declare_parameter("modes." + std::string(name), std::vector<double>{});
+        if (v.size() == 11) {profiles_[name] = v; available_.push_back(name);}
+      }
+#ifdef F1_HAS_POLICY
+      policy_onnx_ = declare_parameter("modes.imitation_onnx", std::string(""));
+      if (!policy_onnx_.empty()) {available_.push_back("imitation");}
+#endif
       auto mpc = std::make_shared<Mpc>(std::move(line), m);
       compute_ = [mpc](const VehicleSnapshot & v, double dt) {return mpc->compute(v, dt);};
+      active_mode_ = declare_parameter("driving_mode", std::string("mpc_robust"));
+      if (profiles_.count(active_mode_)) {apply_mode(active_mode_);}
+      declare_parameter("driving_mode_active", active_mode_);
+      declare_parameter("driving_modes_available", available_);
+      mode_pub_ = create_publisher<std_msgs::msg::String>("controller/driving_mode_active",
+          rclcpp::QoS(1).transient_local());
+      param_cb_ = add_on_set_parameters_callback([this](const std::vector<rclcpp::Parameter> & ps) {
+          rcl_interfaces::msg::SetParametersResult r; r.successful = true;
+          for (const auto & q : ps) {
+            if (q.get_name() == "driving_mode") {
+              const auto want = q.as_string();
+              if (std::find(available_.begin(), available_.end(), want) == available_.end()) {
+                r.successful = false; r.reason = "mode inconnu : " + want;
+              } else {
+                pending_mode_ = want;   // appliqué au prochain passage de la ligne (moment sûr)
+                RCLCPP_INFO(get_logger(), "mode %s demandé : appliqué au passage de la ligne", want.c_str());
+              }
+            }
+          }
+          return r;
+        });
 #ifdef F1_HAS_POLICY
     } else if (type == "policy") {
       std::string onnx = declare_parameter("policy.onnx", std::string("policy_bc.onnx"));
@@ -161,6 +196,8 @@ private:
       }
       lap_start_ = t;
       off_track_count_ = 0;
+      if (pending_mode_ && *pending_mode_ != active_mode_) {apply_mode(*pending_mode_);}
+      pending_mode_.reset();
     }
     last_idx_ = idx;
   }
@@ -177,6 +214,38 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr lap_pub_;
   rclcpp::Subscription<f1_msgs::msg::VehicleState>::SharedPtr state_sub_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr ekf_sub_;
+
+  void apply_mode(const std::string & name)
+  {
+    if (profiles_.count(name)) {
+      const auto & v = profiles_.at(name);
+      MpcParams m = base_;
+      m.friction_margin = v[0]; m.q_ey = v[1]; m.accel_gain = v[2]; m.brake_preview = v[3]; m.stiffness_scale = v[4];
+      for (int k = 0; k < 6; ++k) {m.zone_scale[k] = v[5 + k];}
+      auto mpc = std::make_shared<Mpc>(*line_, m);
+      compute_ = [mpc](const VehicleSnapshot & s, double dt) {return mpc->compute(s, dt);};
+#ifdef F1_HAS_POLICY
+    } else if (name == "imitation") {
+      auto pol = std::make_shared<Policy>(*line_, policy_onnx_, base_.max_steer_rate);
+      compute_ = [pol](const VehicleSnapshot & s, double dt) {return pol->compute(s, dt);};
+#endif
+    } else {
+      return;
+    }
+    active_mode_ = name;
+    if (has_parameter("driving_mode_active")) {set_parameter(rclcpp::Parameter("driving_mode_active", name));}
+    if (mode_pub_) {std_msgs::msg::String msg; msg.data = name; mode_pub_->publish(msg);}
+    RCLCPP_INFO(get_logger(), "mode de conduite actif : %s", name.c_str());
+  }
+
+  MpcParams base_;
+  std::shared_ptr<Raceline> line_;
+  std::map<std::string, std::vector<double>> profiles_;
+  std::vector<std::string> available_;
+  std::string active_mode_, policy_onnx_;
+  std::optional<std::string> pending_mode_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr mode_pub_;
+  rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_cb_;
   bool use_ekf_{false}, have_ekf_{false};
   rclcpp::Subscription<geometry_msgs::msg::Vector3Stamped>::SharedPtr frenet_sub_;
   rclcpp::TimerBase::SharedPtr timer_;

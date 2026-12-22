@@ -65,7 +65,10 @@ public:
     diag_pub_ = create_publisher<std_msgs::msg::Float64MultiArray>("localization/lidar_diag", 10);
     auto keep = [](std::deque<nav_msgs::msg::Odometry> & q, const nav_msgs::msg::Odometry & m) {
         // redémarrage de la simulation (temps qui recule) : l'historique est périmé
-        if (!q.empty() && rclcpp::Time(m.header.stamp) < rclcpp::Time(q.back().header.stamp)) {q.clear();}
+        if (!q.empty()) {
+          const double gap = (rclcpp::Time(m.header.stamp) - rclcpp::Time(q.back().header.stamp)).seconds();
+          if (gap < 0.0 || gap > 1.0) {q.clear();}   // ou trou de plus d'1 s (simulation relancée)
+        }
         q.push_back(m);
         while (q.size() > 400) {q.pop_front();}
       };

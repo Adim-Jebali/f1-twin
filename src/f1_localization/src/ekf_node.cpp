@@ -41,6 +41,8 @@ public:
 
     pub_ = create_publisher<nav_msgs::msg::Odometry>("localization/odom", 10);
     pub_err_ = create_publisher<std_msgs::msg::Float64>("localization/error_m", 10);
+    pub_rej_ = create_publisher<std_msgs::msg::Float64>("localization/lidar_rejects", 10);
+    lidar_gate_m_ = declare_parameter("lidar_gate_m", 3.0);
     auto qos = rclcpp::SensorDataQoS();
     sub_imu_ = create_subscription<sensor_msgs::msg::Imu>("sensors/imu", qos,
         [this](sensor_msgs::msg::Imu::ConstSharedPtr m) {on_imu(*m);});
@@ -86,6 +88,15 @@ private:
     y += (s(Ekf::VX) * sn + s(Ekf::VY) * c) * lat;
     psi += ekf_.yaw_rate() * lat;
     const double sig = std::sqrt(std::max(m.pose.covariance[0], m.pose.covariance[7]));
+    // porte de validation : un recalage à plus de lidar_gate_m de l'estimation est rejeté (prior faux, carte
+    // ambiguë) ; le nombre de rejets consécutifs est publié pour la surveillance de sécurité
+    const double d = std::hypot(x - s(Ekf::X), y - s(Ekf::Y));
+    if (d > lidar_gate_m_) {
+      ++lidar_rejects_;
+      std_msgs::msg::Float64 r; r.data = lidar_rejects_; pub_rej_->publish(r);
+      return;
+    }
+    lidar_rejects_ = 0;
     ekf_.update_position(x, y, sig);
     ekf_.update_heading(psi, std::sqrt(m.pose.covariance[35]));
   }
@@ -147,6 +158,9 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr sub_imu_;
   rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr sub_lidar_;
   bool use_gnss_{true}, use_lidar_{true};
+  double lidar_gate_m_{3.0};
+  int lidar_rejects_{0};
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_rej_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_gnss_, sub_truth_;
   rclcpp::Subscription<std_msgs::msg::Float64>::SharedPtr sub_wheel_;
 };

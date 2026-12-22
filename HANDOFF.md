@@ -570,3 +570,16 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - Erreur de position avec GPS : 10 cm en moyenne ; sans GPS (LiDAR + IMU) : 26,5 cm, RMS 33 cm, max 2,26 m.
   - Le temps au tour ne change pas sans GPS.
 - Plan validé par Adim, dans l'ordre : sélecteur de mode (/controller driving_mode…), réglage voiture par optimiseur, MPC adaptatif (apprentissage de l'écart modèle–voiture + estimation de mu), comparaison avec la correction RL, sécurité (surveillance localisation et capteurs → ralentir puis arrêt contrôlé), Docker, MPCC.
+
+## 37. Sélecteur de mode de conduite (22/12 14h)
+- /controller : paramètre `driving_mode` (string), appliqué au prochain passage de la ligne. Un mode inconnu est refusé.
+  - `driving_mode_active` (string) ; topic `controller/driving_mode_active` (std_msgs/String, transient local).
+  - `driving_modes_available` (string[]) = mpc_qualif, mpc_robust, mpc_safe ; « imitation » si `modes.imitation_onnx` est défini, « hybrid » à venir.
+  - Profils : `modes.<nom>` = [fm, q_ey, accel_gain, brake_preview, stiffness_scale, zones×6] dans les YAML du contrôleur.
+- Direct sur EKF :
+  - robuste → sûr : 1:22,02 / 1:21,99, 0 sortie ;
+  - robuste → qualif : 1:18,56 / 1:18,64, 0 sortie (essai précédent).
+- Fiabilité de la localisation :
+  - lidar_localizer vide son historique si le temps recule ou fait un saut de plus d'1 s ;
+  - l'EKF rejette un recalage LiDAR à plus de `lidar_gate_m` (3 m) et publie `localization/lidar_rejects`.
+  - Cause traitée : un départ raté (prior périmé quand le jumeau est relancé avec le localisateur déjà lancé).
