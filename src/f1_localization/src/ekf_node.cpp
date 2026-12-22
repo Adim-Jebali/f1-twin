@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "f1_localization/ekf.hpp"
+#include "geometry_msgs/msg/pose_with_covariance_stamped.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
@@ -35,6 +36,8 @@ public:
     wheel_sigma_ = declare_parameter("wheel_sigma", 0.15);
     heading_sigma_ = declare_parameter("heading_sigma", 0.005);
     heading_every_ = declare_parameter("heading_update_every", 10);
+    use_gnss_ = declare_parameter("use_gnss", true);
+    use_lidar_ = declare_parameter("use_lidar", true);
 
     pub_ = create_publisher<nav_msgs::msg::Odometry>("localization/odom", 10);
     pub_err_ = create_publisher<std_msgs::msg::Float64>("localization/error_m", 10);
@@ -43,6 +46,8 @@ public:
         [this](sensor_msgs::msg::Imu::ConstSharedPtr m) {on_imu(*m);});
     sub_gnss_ = create_subscription<nav_msgs::msg::Odometry>("sensors/gnss/odom", qos,
         [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {on_gnss(*m);});
+    sub_lidar_ = create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>("localization/lidar_pose", 10,
+        [this](geometry_msgs::msg::PoseWithCovarianceStamped::SharedPtr m) {on_lidar(*m);});
     sub_wheel_ = create_subscription<std_msgs::msg::Float64>("sensors/wheel_speed", qos,
         [this](std_msgs::msg::Float64::ConstSharedPtr m) {
           wheel_ = m->data;
@@ -66,13 +71,32 @@ private:
     last_imu_ = t;
   }
 
+  // Pose LiDAR (recalage sur carte) : position + cap, covariance de l'ICP, latence compensée comme le GNSS
+  void on_lidar(const geometry_msgs::msg::PoseWithCovarianceStamped & m)
+  {
+    if (!use_lidar_ || !ekf_.initialized()) {return;}
+    double x = m.pose.pose.position.x, y = m.pose.pose.position.y;
+    const auto & q = m.pose.pose.orientation;
+    double psi = std::atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
+    const double lat = std::clamp((last_imu_ - rclcpp::Time(m.header.stamp)).seconds(), 0.0, 0.3);
+    const auto & s = ekf_.state();
+    const double c = std::cos(s(Ekf::PSI)), sn = std::sin(s(Ekf::PSI));
+    x += (s(Ekf::VX) * c - s(Ekf::VY) * sn) * lat;
+    y += (s(Ekf::VX) * sn + s(Ekf::VY) * c) * lat;
+    psi += ekf_.yaw_rate() * lat;
+    const double sig = std::sqrt(std::max(m.pose.covariance[0], m.pose.covariance[7]));
+    ekf_.update_position(x, y, sig);
+    ekf_.update_heading(psi, std::sqrt(m.pose.covariance[35]));
+  }
+
   void on_gnss(const nav_msgs::msg::Odometry & m)
   {
     double x = m.pose.pose.position.x, y = m.pose.pose.position.y;
     if (!ekf_.initialized()) {
-      ekf_.reset(x, y, yaw_, wheel_);
+      ekf_.reset(x, y, yaw_, wheel_);  // initialisation toujours par le GNSS (comme au départ des stands)
       return;
     }
+    if (!use_gnss_) {return;}
     // latence : la mesure date de m.stamp ; on la transporte à l'instant courant avec la vitesse estimée
     const double lat = std::clamp((last_imu_ - rclcpp::Time(m.header.stamp)).seconds(), 0.0, 0.3);
     const auto & s = ekf_.state();
@@ -119,6 +143,8 @@ private:
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pub_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_err_;
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr sub_imu_;
+  rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr sub_lidar_;
+  bool use_gnss_{true}, use_lidar_{true};
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_gnss_, sub_truth_;
   rclcpp::Subscription<std_msgs::msg::Float64>::SharedPtr sub_wheel_;
 };

@@ -364,3 +364,22 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   `ros2 launch f1_bringup twin.launch.py controller:=false` + `ros2 run f1_control controller_node --ros-args --params-file .../controller_mpc.yaml -p speed.scale:=0.35` + `ros2 run f1_mapping lidar_mapper_node --ros-args --params-file .../lidar_mapper.yaml`
 - RViz : `rviz2 -d install/f1_bringup/share/f1_bringup/rviz/lidar_map.rviz`
 - Étape suivante : localisation LiDAR. Recalage scan → carte (NDT ou ICP point-plan, initialisé par l'EKF, déformation corrigée par l'IMU), injecté dans l'EKF comme mesure de position et de cap ; erreur mesurée à 100, 200 et 300 km/h.
+
+## 21. Localisation LiDAR sur carte, sans GPS (22/12, ~04h40)
+- `f1_localization/scan_matcher` : ICP 2D (x, y, cap) point-à-ligne.
+  - Normales par ACP, uniquement sur les voisinages linéaires ; poteaux et arbres en point-à-point.
+  - Huber, distance d'appariement décroissante, covariance (JᵀJ)⁻¹σ². Sol exclu (z > 0,5 m).
+  - Test unitaire « couloir de piste ».
+- `lidar_localizer_node` : a priori EKF interpolé à l'horodatage → /localization/lidar_pose (avec covariance) + /localization/lidar_diag [v, err, err_apriori, rmse, inliers, ms, ok, n].
+- EKF : abonné à lidar_pose (position + cap, latence compensée). Paramètres `use_gnss` / `use_lidar` ; le GNSS sert toujours à l'initialisation.
+- **Correctif clé côté Unity** : les capteurs (LiDAR, caméras) sont générés à la pose EXACTE de la dernière /odom et horodatés avec son stamp (`TwinBootstrap.ExactPos/ExactStamp`). Avant, le lissage d'affichage et la latence TCP décalaient les mesures de plusieurs mètres.
+  - Carte refaite après ce correctif : 1,52 M points ; l'ancienne est dans data/monza_lidar_map_v1.pcd.
+- Essai à pleine vitesse, **GNSS coupé**, MPC, 3 min (1737 balayages, 100 % recalés, ICP 6,6 ms en moyenne). Résultats (docs/lidar_loc_run.txt) :
+  - 0-120 km/h : ICP 1,9 cm (p95 3,4) | EKF 9,6 cm
+  - 120-220 : ICP 13,6 cm | EKF 21,7 cm
+  - 220-280 : ICP 11,2 cm | EKF 24,4 cm
+  - 280-400 : ICP 28,8 cm (p95 67) | EKF 40,4 cm
+- À améliorer :
+  - l'EKF est moins bon que l'ICP seul : régler sigma ICP et latence (le balayage arrive environ 50-100 ms après son stamp) ;
+  - en ligne droite, l'erreur le long de la piste domine (dégénérescence) ;
+  - pas de déformation de balayage dans la simu (rayons instantanés) : à ajouter pour le réalisme.

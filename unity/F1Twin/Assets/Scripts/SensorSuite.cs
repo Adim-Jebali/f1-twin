@@ -129,11 +129,18 @@ public class SensorSuite : MonoBehaviour
     void LateUpdate()
     {
         if (Time.time < next) return;
+        if (!TwinBootstrap.HasExact) return;
         next = Time.time + 1f / rate;
-        var header = Header();
+        // Les capteurs sont générés à la pose exacte de la dernière odométrie, horodatés avec son temps de simulation :
+        // sinon le lissage d'affichage et la latence TCP décalent les mesures de plusieurs mètres à 300 km/h.
+        var shownPos = transform.position;
+        var shownRot = transform.rotation;
+        transform.SetPositionAndRotation(TwinBootstrap.ExactPos, TwinBootstrap.ExactRot);
+        var header = new HeaderMsg { stamp = TwinBootstrap.ExactStamp };
         PublishLidar(header);
         PublishImage(rgbCam, rgbRT, "/sensors/camera/image_raw", header, "camera_link");
         PublishImage(segCam, segRT, "/sensors/segmentation/image_raw", header, "camera_link");
+        transform.SetPositionAndRotation(shownPos, shownRot);
     }
 
     static HeaderMsg Header()

@@ -81,7 +81,14 @@ public class TwinBootstrap : MonoBehaviour
         double v = m.twist.twist.linear.x, r = m.twist.twist.angular.z;
         if (System.Math.Abs(v) > 2.0) targetSteer = (float)(-System.Math.Atan(r * 3.6 / v) * Mathf.Rad2Deg);
         hasPose = true;
+        // pose exacte + horodatage de la simulation : les capteurs Unity sont générés à cette pose, pas à la pose lissée
+        ExactPos = targetPos; ExactRot = targetRot; ExactStamp = m.header.stamp; HasExact = true;
     }
+
+    public static Vector3 ExactPos;
+    public static Quaternion ExactRot;
+    public static RosMessageTypes.BuiltinInterfaces.TimeMsg ExactStamp;
+    public static bool HasExact;
 
     void Update()
     {

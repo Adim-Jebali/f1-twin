@@ -1,0 +1,11 @@
+lidar_localizer:
+  ros__parameters:
+    map_pcd: /home/adim/f1_twin_ws/data/monza_lidar_map.pcd
+    map_leaf: 0.3
+    scan_leaf: 0.5
+    z_min: 0.5          # exclut le sol (non informatif en x, y, cap sur piste plane)
+    z_max: 6.0
+    max_range: 60.0
+    mount: {x: -0.25, z: 1.25}
+    sigma_floor: 0.03
+    prior_topic: localization/odom
