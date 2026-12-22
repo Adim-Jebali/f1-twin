@@ -384,3 +384,21 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   - en ligne droite, l'erreur le long de la piste domine (dégénérescence) ;
   - pas de déformation de balayage dans la simu (rayons instantanés) : à ajouter pour le réalisme.
 - Essai sigma_floor 0,15 (pendant un calcul OCP qui charge le CPU) : nettement moins bon (EKF 0,7-1,2 m) → on garde 0,03. À refaire sans charge CPU ; piste : la latence réelle du balayage.
+- SAC v1 (Q×10, clonage décroissant à 0, alpha auto) : la politique s'effondre dès 25 k pas (sortie à 977 m). v2 : Q normalisé ×1, clonage avec plancher de 20 %, alpha fixé à 1e-3, lr acteur 1e-5.
+
+## 22. Modèle unifié OCP = simulateur C++ et nouvelle ligne (22/12, ~04h30)
+- `mintime_segment.py` utilise par défaut les équations exactes de vehicle_model.cpp :
+  - aéro sur |v|², transfert de charge longitudinal (h_cg) ;
+  - Pacejka avec E, capacité latérale réduite par Fx, roulement.
+  - L'ancien modèle reste disponible avec `--legacy_model`.
+- Résultats :
+  - Unifié, mu nominal : la ligne est trop agressive, tête-à-queue dans la chicane 1 en boucle fermée.
+  - **Unifié, mu −4 % (data/params_margin96.yaml)** : ligne 78,68 s → `src/f1_track/data/raceline_mintime_unified96.csv`. MPC en test : 81,41 s (fm 0,93).
+  - Homotopie (ancien modèle) : 78,18 s, secteurs −0,01 / +0,33 / −0,22 s. Copie dans `raceline_mintime_legacy78.csv`, qui sert aussi pour `raceline_mintime.csv`, le clonage et le SAC.
+- Jumeau en direct (controller_mpc.yaml : ligne unified96, q_ey 6, friction_margin 0,9), sous charge CPU (SAC en entraînement) :
+  - 1er réglage (fm 0,93, q_ey 3) : tour 1 en 1:21,47 propre, tour 2 avec 4 sorties à la Parabolica (marge de stabilité trop faible face au jitter) ;
+  - **réglage robuste : 4 tours en 1:21,80 / 1:21,82 / 1:21,83 / 1:21,85, 0 sortie.**
+- RL :
+  - libf1_gym (C, ctypes) ; clonage DART + 4 itérations DAgger → policy_bc.onnx : 82,22 s, identique en Python et en C++ ONNX Runtime (test_closed_loop) ;
+  - SAC v2 en cours (log_run/train_sac.log).
+  - À refaire sur la ligne unified96 une fois le SAC validé.

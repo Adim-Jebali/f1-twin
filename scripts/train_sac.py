@@ -68,6 +68,7 @@ def main():
     ap.add_argument("--steps", type=int, default=400_000)
     ap.add_argument("--warmup_critic", type=int, default=20_000)
     ap.add_argument("--bc_weight", type=float, default=2.5)
+    ap.add_argument("--auto_alpha", action="store_true")
     ap.add_argument("--eval_every", type=int, default=25_000)
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -77,8 +78,8 @@ def main():
     actor = Actor(bc).to(dev)
     critic = Critic().to(dev)
     critic_t = copy.deepcopy(critic)
-    log_alpha = torch.tensor(np.log(0.01), device=dev, requires_grad=True)
-    oa = torch.optim.Adam(actor.parameters(), 3e-5)
+    log_alpha = torch.tensor(np.log(1e-3), device=dev, requires_grad=True)
+    oa = torch.optim.Adam(actor.parameters(), 1e-5)
     oc = torch.optim.Adam(critic.parameters(), 3e-4)
     oal = torch.optim.Adam([log_alpha], 3e-4)
     gamma, tau, target_ent = 0.995, 0.005, -2.0
@@ -142,12 +143,13 @@ def main():
             pa, lp = actor(bo)
             qa = torch.min(*critic(bo, pa))
             k = torch.randint(0, len(Do), (256,), device=dev)
-            lam = a.bc_weight * max(0.0, 1 - t / (0.6 * a.steps))   # clonage décroissant
-            la = (alpha * lp - qa).mean() / qa.abs().mean().detach().clamp(min=1.0) * 10 \
+            lam = a.bc_weight * max(0.2, 1 - t / (0.8 * a.steps))   # clonage décroissant, plancher 20 %
+            la = (alpha * lp - qa).mean() / qa.abs().mean().detach().clamp(min=1.0) \
                 + lam * ((actor(Do[k], deterministic=True)[0] - Da[k]) ** 2).mean()
             oa.zero_grad(); la.backward(); oa.step()
-            lal = -(log_alpha * (lp.detach() + target_ent)).mean()
-            oal.zero_grad(); lal.backward(); oal.step()
+            if a.auto_alpha:
+                lal = -(log_alpha * (lp.detach() + target_ent)).mean()
+                oal.zero_grad(); lal.backward(); oal.step()
         if t % a.eval_every == 0:
             lap, worst = evaluate(env, Det(actor).eval(), dev)
             print(f"pas {t:7d} | tour {lap:.2f} s, |ey| max {worst:.2f} m | alpha {alpha.item():.4f} | "
