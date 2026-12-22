@@ -78,6 +78,17 @@ void f1g_set_slip(void * h, const double * p)
   e->mpc = std::make_unique<f1_control::Mpc>(e->line, e->mp);
 }
 
+// réglage de la voiture (choisi avant le tour) : [équilibre aéro avant, répartition de freinage avant] ;
+// le MPC reçoit le même équilibre aéro (il connaît le réglage de sa voiture)
+void f1g_set_setup(void * h, const double * p)
+{
+  auto * e = static_cast<Env *>(h);
+  e->nominal.aero_balance_front = p[0]; e->nominal.brake_bias_front = p[1];
+  e->model = f1_dynamics::VehicleModel(e->nominal);
+  e->mp.balance_front = p[0];
+  e->mpc = std::make_unique<f1_control::Mpc>(e->line, e->mp);
+}
+
 void f1g_destroy(void * h) {delete static_cast<Env *>(h);}
 
 int f1g_obs_dim() {return f1_control::kObsDim;}

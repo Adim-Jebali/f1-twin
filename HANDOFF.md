@@ -621,3 +621,12 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - prochaine étape (phase 2) : apprentissage de l'écart de modèle (GP sur les résidus de dynamique, type BayesRace) avec estimation de mu, pour adapter le modèle du MPC et non plus seulement la vitesse visée.
 - **Règle d'exploitation** : n'arrêter que les PID que j'ai lancés, jamais `pkill -f` par nom de nœud. Le fil du dashboard fait tourner ses propres jumeaux.
 - Dockerfile + .dockerignore (ros:humble, ONNX Runtime, build Release, jumeau headless). **Non testé ici : Docker n'est pas installé sur le PC.** Section Docker ajoutée au README.
+
+## 41. Équilibre aéro et répartition de freinage (scripts/optimize_balance.py, docs/equilibre_freinage.*)
+- `f1g_set_setup(h, [aero_balance_front, brake_bias_front])` règle la voiture du gym ; le MPC reçoit le même équilibre.
+- Balayage 7×7 (équilibre 0,36-0,48, freinage 0,52-0,64), MPC robuste, 4 tours : nominal, mu −5 %, +25 kg + vent, appui −5 %.
+- **Équilibre aéro : compromis vitesse/stabilité net.**
+  - 0,36 → 80,31 s, 0,42 → 80,23 s, 0,46 → 80,16-80,22 s.
+  - Au-delà de 0,42, la voiture devient survireuse et les tours perturbés sortent : 3/4 à 0,44, 1-2/4 à 0,46, 0-1/4 à 0,48.
+- **Répartition de freinage : effet négligeable** (±0,02 s), car le MPC robuste ne freine pas à la limite du blocage d'un essieu.
+- Meilleur réglage robuste : 0,42 / 0,52, 80,22 s (−0,01 s). **Réglage actuel 0,42 / 0,58 conservé** : il est déjà optimal.
