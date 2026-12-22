@@ -24,11 +24,14 @@ MPC = [cfg["friction_margin"], cfg["q_ey"], cfg["accel_gain"], cfg["brake_previe
 env = F1Env(raceline=LINE, params=vehicle_params(PARAMS))
 env.lib.f1g_set_mpc.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
 env.lib.f1g_perturb.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
+env.lib.f1g_set_slip.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
+SLIP = [float(x) for x in __import__("os").environ.get("SLIP", "0,4,0.02,0.85").split(",")]
 DT = 0.01
 
 
 def run(mu=1.0, mass=1.0, cda=1.0, cla=1.0, wx=0.0, wy=0.0):
     env.lib.f1g_set_mpc(env.h, (C.c_double * 11)(*MPC))
+    env.lib.f1g_set_slip(env.h, (C.c_double * 4)(*SLIP))
     env.lib.f1g_perturb(env.h, (C.c_double * 6)(mu, mass, cda, cla, wx, wy))
     env.reset(s0=0.0)
     v, ey, infr, inside = [], [], 0, True

@@ -497,3 +497,7 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 - Deux profils : `controller_mpc_qualif.yaml` (78,2 s, fragile) et `controller_mpc_robust.yaml` (80,2 s), qui est aussi le défaut `controller_mpc.yaml`.
 - Prochaine étape pour le robuste : estimation en ligne de l'adhérence (glissement, résidu de l'EKF) pour adapter friction_margin. Les échecs restants sont au freinage du Rettifilo (16 % du tour).
 - **Validation en direct du profil robuste : à faire après le redémarrage du PC.**
+- Essai d'un gouverneur d'adhérence sur la dérive |beta| (MpcParams::slip_*, f1g_set_slip) : **négatif**.
+  - Abaisser brusquement la vitesse visée en pleine glisse fait freiner et déstabilise la voiture ; même le cas nominal sort.
+  - Désactivé par défaut (slip_beta_max 0), le comportement reste inchangé.
+  - Piste plus prometteuse : apprentissage tour à tour des échelles par zone (ILC) et estimation de mu par résidu de l'EKF, appliquée seulement à l'horizon de prévision.

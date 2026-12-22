@@ -30,6 +30,9 @@ struct MpcParams
   bool inverse_longitudinal{true};
   // échelle de vitesse par zone de piste (hybride MPC + RL : réglée par recherche de politique sur libf1_gym)
   std::array<double, 6> zone_scale{{1, 1, 1, 1, 1, 1}};
+  // gouverneur d'adhérence : si la dérive |beta| dépasse slip_beta_max, la vitesse visée baisse (adhérence
+  // supposée plus faible), puis remonte lentement ; 0 = désactivé
+  double slip_beta_max{0.0}, slip_k_down{4.0}, slip_k_up{0.02}, slip_floor{0.85};
   double friction_margin{0.93};  // part de l'adhérence latérale au-delà de laquelle la traction est coupée
   double stiffness_scale{0.8};  // marge sur les rigidités (saturation des pneus en limite)
   double q_ey{3.0}, q_epsi{20.0}, q_r{10.0}, r_u{0.5}, r_delta{5.0}, q_ey_terminal{10.0};
@@ -52,6 +55,7 @@ public:
 private:
   Raceline line_;
   MpcParams p_;
+  double grip_adapt_{1.0};
   double integral_{0.0}, ey_{0.0};
   long hint_{-1};
   int iters_{0};

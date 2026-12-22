@@ -70,6 +70,14 @@ void f1g_perturb(void * h, const double * p)
   e->model = f1_dynamics::VehicleModel(vp);
 }
 
+// gouverneur d'adhérence : [beta_max, k_down, k_up, plancher]
+void f1g_set_slip(void * h, const double * p)
+{
+  auto * e = static_cast<Env *>(h);
+  e->mp.slip_beta_max = p[0]; e->mp.slip_k_down = p[1]; e->mp.slip_k_up = p[2]; e->mp.slip_floor = p[3];
+  e->mpc = std::make_unique<f1_control::Mpc>(e->line, e->mp);
+}
+
 void f1g_destroy(void * h) {delete static_cast<Env *>(h);}
 
 int f1g_obs_dim() {return f1_control::kObsDim;}

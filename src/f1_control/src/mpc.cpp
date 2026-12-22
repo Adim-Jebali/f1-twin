@@ -143,7 +143,13 @@ Command Mpc::compute(const VehicleSnapshot & s, double dt)
       const int z = std::clamp(static_cast<int>(6.0 * sz / line_.length()), 0, 5);
       return p_.zone_scale[z];
     };
-  const double zs = std::min(zone(ref.s), zone(r0.s));
+  if (p_.slip_beta_max > 0.0) {
+    const double beta = std::abs(std::atan2(s.vy, std::max(s.vx, 5.0)));
+    const double ex = beta / p_.slip_beta_max - 1.0;
+    grip_adapt_ += dt * (ex > 0.0 ? -p_.slip_k_down * ex : p_.slip_k_up);
+    grip_adapt_ = std::clamp(grip_adapt_, p_.slip_floor, 1.0);
+  }
+  const double zs = std::min(zone(ref.s), zone(r0.s)) * std::sqrt(grip_adapt_);
   cmd.v_ref = p_.speed_scale * zs * std::min(ref.v, r0.v);
   const double err = cmd.v_ref - s.vx;
   integral_ = std::clamp(integral_ + err * dt, -20.0, 20.0);
