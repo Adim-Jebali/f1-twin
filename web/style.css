@@ -64,3 +64,4 @@ figure{display:flex;flex-direction:column;min-height:0;gap:6px}figure img{flex:1
 #modes button:disabled{cursor:not-allowed;color:var(--ink2)}#modes button.act{border-color:var(--mpc);background:#16304d;color:var(--ink)}#modes button.ask{border:1px dashed #ffb454;color:var(--ink)}#modes button.no{opacity:.6}
 #modeNote{margin:6px 0 10px}
 .setup{gap:3px 10px}#setup+.note{margin-top:7px}aside h3{margin-top:10px;padding-top:9px}*{scrollbar-width:thin;scrollbar-color:#343943 transparent}
+.gg{margin-top:10px}.gps{margin-bottom:5px}.gps+dl{gap:3px 10px}.gps .btn{padding:4px 10px}

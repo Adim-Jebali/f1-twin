@@ -270,6 +270,10 @@ class Twin:
         n.create_subscription(String, "controller/driving_mode_active", lambda m: self.poll_params(),
                               QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.mode_err, self.mode_err_wall = None, 0.0
+        self.safety, self.fix_age, self.fix_wall = None, None, 0.0
+        n.create_subscription(String, "controller/safety_state", lambda m: setattr(self, "safety", m.data),
+                              QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        n.create_subscription(Float64, "localization/fix_age", self.on_fix_age, q)
         self.gps_get = n.create_client(GetParameters, f"/{GPS_NODE}/get_parameters")
         self.gps_set = n.create_client(SetParameters, f"/{GPS_NODE}/set_parameters")
         self.mode_set = n.create_client(SetParameters, "/controller/set_parameters")
@@ -315,6 +319,9 @@ class Twin:
     def on_rejects(self, m):
         self.rejects, self.rejects_wall = int(m.data), time.time()
 
+    def on_fix_age(self, m):
+        self.fix_age, self.fix_wall = m.data, time.time()
+
     def on_lap(self, m):
         self.lap_topic = m.data
 
@@ -323,7 +330,7 @@ class Twin:
         for name, (lst, get) in self.clients.items():
             if not lst.service_is_ready() or not get.service_is_ready():
                 if name == "controller":
-                    self.ctrl = {}
+                    self.ctrl, self.safety = {}, None
                 continue
             fut = lst.call_async(ListParameters.Request())
             fut.add_done_callback(lambda f, name=name, get=get: self.on_names(f, name, get))
@@ -568,7 +575,7 @@ class Twin:
                     horizon=(c["mpc.horizon"] * c["mpc.dt"]) if c.get("mpc.horizon") else None,
                     margin=c.get("mpc.friction_margin"), zones=c.get("mpc.zone_scale"), setup=setup,
                     rho=v.get("aero.rho"), modes={**self.mode_view, "err": self.mode_err if now - self.mode_err_wall < 10 else None}
-                    if c and self.mode_view else None, gps=dict(on=self.gnss, can=self.gnss is not None,
+                    if c and self.mode_view else None, safety=self.safety or ("OK" if "safety.stop_fix_age" in c else None), gps=dict(fix=rnd(self.fix_age, 1) if now - self.fix_wall < 1 and self.fix_age < 1e5 else None, on=self.gnss, can=self.gnss is not None,
                                                       lidar=now - self.lidar_wall < 1,
                              rejects=self.rejects if now - self.rejects_wall < 1 else 0),
                      lap_topic=rnd(self.lap_topic), domain=os.environ.get("ROS_DOMAIN_ID", "0"))
