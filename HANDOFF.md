@@ -352,3 +352,15 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   - Au-delà de friction_margin 0,95, la voiture part en tête-à-queue.
   - Cause : **les modèles de l'OCP (Python, ellipses par essieu) et du simulateur C++ (vehicle_model) diffèrent** sur le glissement combiné et la limite de traction.
   - À faire (priorité avant le RL) : une seule source de vérité. Soit réécrire l'OCP avec exactement les équations de vehicle_model.cpp, soit l'inverse, puis recalibrer.
+
+## 20. Carte LiDAR 3D (22/12, ~03h50)
+- Paquet `f1_mapping` (C++) :
+  - `VoxelMap` : grille de voxels, point moyen par voxel, export et lecture PCD binaire ;
+  - `lidar_mapper_node` : pose interpolée à l'horodatage du balayage, carte publiée sur /map/cloud (latched), PCD écrit à l'arrêt (SIGINT).
+- Tour lent de cartographie : MPC à speed.scale 0,35, tour en 3:51.
+  - `data/monza_lidar_map.pcd` : 1,81 M points, voxels 0,4 m, portée 80 m, 29 Mo, ignoré par git.
+  - Aperçu : docs/carte_lidar_monza.png.
+- Commande de relance :
+  `ros2 launch f1_bringup twin.launch.py controller:=false` + `ros2 run f1_control controller_node --ros-args --params-file .../controller_mpc.yaml -p speed.scale:=0.35` + `ros2 run f1_mapping lidar_mapper_node --ros-args --params-file .../lidar_mapper.yaml`
+- RViz : `rviz2 -d install/f1_bringup/share/f1_bringup/rviz/lidar_map.rviz`
+- Étape suivante : localisation LiDAR. Recalage scan → carte (NDT ou ICP point-plan, initialisé par l'EKF, déformation corrigée par l'IMU), injecté dans l'EKF comme mesure de position et de cap ; erreur mesurée à 100, 200 et 300 km/h.

@@ -1,8 +1,8 @@
 lidar_mapper:
   ros__parameters:
-    voxel_leaf: 0.25          # [m]
+    voxel_leaf: 0.4           # [m]
     pcd_path: /home/adim/f1_twin_ws/data/monza_lidar_map.pcd
     odom_topic: odom          # vérité terrain (cartographie de référence) ; localization/odom pour l'EKF
     mount: {x: -0.25, z: 1.25}
     min_range: 2.0
-    max_range: 120.0
+    max_range: 80.0

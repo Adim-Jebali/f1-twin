@@ -1,0 +1,39 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Carte LiDAR Monza
+      Enabled: true
+      Topic: {Value: /map/cloud, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable, History Policy: Keep Last}
+      Color Transformer: AxisColor
+      Axis: Z
+      Style: Points
+      Size (Pixels): 2
+      Decay Time: 0
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Balayage courant
+      Enabled: true
+      Topic: {Value: /sensors/lidar/points, Depth: 5, Reliability Policy: Best Effort, History Policy: Keep Last}
+      Color Transformer: FlatColor
+      Color: 255; 60; 60
+      Style: Points
+      Size (Pixels): 3
+    - Class: rviz_default_plugins/Odometry
+      Name: Voiture
+      Enabled: true
+      Topic: {Value: /odom, Reliability Policy: Best Effort}
+      Keep: 1
+      Shape: {Value: Arrow}
+  Global Options:
+    Fixed Frame: map
+    Background Color: 20; 20; 28
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 1800
+      Pitch: 0.9
+      Yaw: 0.6
+      Focal Point: {X: 0, Y: 0, Z: 0}
