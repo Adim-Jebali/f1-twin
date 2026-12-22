@@ -491,3 +491,9 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 - **La séparation mu / ClA n'est pas identifiable** par la régression à 6 virages (LEC donne mu 8,9 et ClA négatif).
   - Seule CdA est stable (1,20-1,22).
   - À faire : fixer ClA sur une valeur publiée (configuration Monza à faible appui) et ajuster mu seul ; ou ajuster sur toute la trace par OCP.
+- **Réglage robuste** (150 essais, pire cas sur 9 variantes) : nominal 80,23 s.
+  - Passe −5 % d'adhérence, +25 kg, −5 % d'appui, +5 % de traînée et le vent 5 m/s dans 4 directions.
+  - Échoue à −10 % d'adhérence. Monte-Carlo : 26/40 tours complets (médiane 80,44 s), contre 2/40 pour le réglage « qualif » à 78,23 s.
+- Deux profils : `controller_mpc_qualif.yaml` (78,2 s, fragile) et `controller_mpc_robust.yaml` (80,2 s), qui est aussi le défaut `controller_mpc.yaml`.
+- Prochaine étape pour le robuste : estimation en ligne de l'adhérence (glissement, résidu de l'EKF) pour adapter friction_margin. Les échecs restants sont au freinage du Rettifilo (16 % du tour).
+- **Validation en direct du profil robuste : à faire après le redémarrage du PC.**
