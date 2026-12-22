@@ -423,3 +423,16 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
 - Simulation : 81,76 → **80,55 s**. Meilleur jeu écrit dans controller_mpc.yaml.
   - Les zones 3 à 5 butent à 1,04 : le plafond peut être relevé, à valider en direct.
 - **En direct : 1:20,616 / 1:20,707 / 1:20,727 / 1:21,138, 0 sortie de piste.**
+
+## 25. Comparaison finale face à VER (scripts/final_comparison.py, docs/comparaison_ver.png et .txt)
+- Tour lancé du jumeau (MPC hybride) : **80,600 s contre 78,792 s, soit +1,81 s**.
+  - S1 −0,72 s | S2 +1,53 s | S3 +1,00 s.
+  - V max 359 km/h (VER 348).
+  - V min : Rettifilo 64 (73), Lesmo 2 178 (208), Ascari 157 (195), Parabolica 186 (217).
+- **Diagnostic** : trop rapide en ligne droite et trop lent dans les virages rapides. Les virages lents sont au niveau de VER.
+  - Le calibrage par temps de secteur a compensé un manque d'adhérence à haute vitesse (ClA 3,22, trop faible) par une traînée faible (CdA 1,02).
+  - Les marges empilées (mu −4 % pour la ligne, friction_margin 0,92 dans le MPC) coûtent environ 10 % d'adhérence en virage.
+- **Prochaine amélioration (la plus rentable)** :
+  - recalibrer (mu, ClA, CdA, puissance) sur la trace de vitesse complète : V max et V min des virages rapides, pas seulement les secteurs ;
+  - modéliser la sensibilité de l'adhérence à la charge (mu_load_sens), absente de vehicle_model.cpp ;
+  - puis refaire la ligne et l'hybride. On attend un gain de 1 à 1,5 s.
