@@ -72,6 +72,10 @@ public:
       m.ki_speed = p.ki_speed;
       m.ax_ff_gain = p.ax_ff_gain;
       m.brake_preview = declare_parameter("mpc.brake_preview", m.brake_preview);
+      m.cda = declare_parameter("vehicle.cda", m.cda);
+      m.power_max = declare_parameter("vehicle.power_max", m.power_max);
+      m.brake_scale = declare_parameter("vehicle.brake_scale", m.brake_scale);
+      m.accel_gain = declare_parameter("mpc.accel_gain", m.accel_gain);
       auto mpc = std::make_shared<Mpc>(std::move(line), m);
       compute_ = [mpc](const VehicleSnapshot & v, double dt) {return mpc->compute(v, dt);};
     } else {

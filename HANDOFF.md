@@ -343,3 +343,12 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
 - Écart restant avec la ligne OCP (80,87 s) : retard en vitesse sur les droites (environ 4 m/s). Piste : MPC longitudinal intégré, ou feedforward de force depuis l'OCP.
 - `unity/COLCON_IGNORE` ajouté (colcon voyait un paquet Unity). Toujours construire avec `colcon build --base-paths src`.
 - StreamingAssets/raceline.csv = ligne temps minimal (panneaux de freinage recalculés au lancement d'Unity).
+
+## 19. Diagnostic de l'écart MPC (83,2 s) / ligne OCP (80,8 s)
+- Longitudinal : remplacé par l'inversion du modèle (force requise = m·(a_ref + 4·e_v) + traînée + roulement → part de puissance ou de freinage).
+  - En ligne droite, la vitesse suit désormais la ligne à 0,1 m/s près : **l'écart des droites venait de l'accélérateur (0,8 au lieu de 1)**.
+  - Gain : 83,6 → 83,2 s.
+- L'écart restant (2,4 s) se perd **dans les virages** : Lesmo +0,6 s, Ascari +0,35 s, Parabolica +0,6 s.
+  - Au-delà de friction_margin 0,95, la voiture part en tête-à-queue.
+  - Cause : **les modèles de l'OCP (Python, ellipses par essieu) et du simulateur C++ (vehicle_model) diffèrent** sur le glissement combiné et la limite de traction.
+  - À faire (priorité avant le RL) : une seule source de vérité. Soit réécrire l'OCP avec exactement les équations de vehicle_model.cpp, soit l'inverse, puis recalibrer.

@@ -43,6 +43,8 @@ void tune(f1_control::MpcParams & p)
   if (const char * e = std::getenv("MPC_QR")) {p.q_r = std::atof(e);}
   if (const char * e = std::getenv("MPC_KP")) {p.kp_speed = std::atof(e);}
   if (const char * e = std::getenv("MPC_BP")) {p.brake_preview = std::atof(e);}
+  if (const char * e = std::getenv("MPC_AG")) {p.accel_gain = std::atof(e);}
+  if (const char * e = std::getenv("MPC_INV")) {p.inverse_longitudinal = std::atoi(e) != 0;}
   if (const char * e = std::getenv("MPC_FM")) {p.friction_margin = std::atof(e);}
   if (const char * e = std::getenv("MPC_CS")) {p.stiffness_scale = std::atof(e);}
 }

@@ -142,9 +142,21 @@ Command Mpc::compute(const VehicleSnapshot & s, double dt)
   cmd.v_ref = p_.speed_scale * std::min(ref.v, r0.v);
   const double err = cmd.v_ref - s.vx;
   integral_ = std::clamp(integral_ + err * dt, -20.0, 20.0);
-  double thr = std::clamp(
-    p_.ax_ff_gain * p_.speed_scale * p_.speed_scale * ref.ax + p_.kp_speed * err + p_.ki_speed * integral_,
-    -1.0, 1.0);
+  double thr;
+  if (p_.inverse_longitudinal) {
+    // Inversion du modèle : force requise = m (a_ref + k e_v) + traînée + roulement
+    const double vx = std::max(s.vx, 5.0);
+    const double aero = 0.5 * p_.rho_air * vx * vx;
+    const double fz = p_.mass * 9.81 + aero * p_.cla;
+    const double a_cmd = p_.speed_scale * p_.speed_scale * ref.ax + p_.accel_gain * err + p_.ki_speed * integral_;
+    const double f_req = p_.mass * a_cmd + aero * p_.cda + p_.c_roll * fz;
+    thr = f_req >= 0.0 ? f_req * vx / p_.power_max : f_req / (p_.brake_scale * p_.mu * fz);
+    thr = std::clamp(thr, -1.0, 1.0);
+  } else {
+    thr = std::clamp(
+      p_.ax_ff_gain * p_.speed_scale * p_.speed_scale * ref.ax + p_.kp_speed * err + p_.ki_speed * integral_,
+      -1.0, 1.0);
+  }
   // Cercle d'adhérence (rôle du pied droit du pilote) : la traction n'utilise que la part d'adhérence
   // laissée libre par l'accélération latérale mesurée a_y = v r
   const double ay_lim = p_.mu * (9.81 + 0.5 * p_.rho_air * p_.cla * s.vx * s.vx / p_.mass);
