@@ -552,3 +552,11 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - Sur l'état exact : 1:20,22, soit un coût de l'estimation de +0,13 s par tour.
   - Erreur de position de l'EKF pendant la conduite : moyenne 10,4 cm, RMS 16,4 cm, max 1,32 m.
 - À faire ensuite : GPS coupé en plein tour avec relais LiDAR (démo filmée), puis réglage aéro par optimiseur, puis hybride MPC + RL avec comparaison.
+
+## 35. Profil « sûr » (réglage pire cas élargi : −10 % d'adhérence et cas combinés, 120 essais)
+- controller_mpc_sur.yaml : nominal 81,82 s ; tient −10 % d'adhérence (81,97 s).
+- Tirages de test distincts du réglage (seeds 7 et 11) : **36/40 tours bouclés** à chaque fois, médiane 82,0 s.
+- Front de Pareto vitesse/fiabilité, sur le modèle speedfit :
+  - qualif : 78,2 s, 2/40 ;
+  - robuste : 80,2 s, 26/40, profil par défaut, validé en direct à 1:20,22 ;
+  - sûr : 81,8 s, 36/40.
