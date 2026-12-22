@@ -436,3 +436,14 @@ Bonus plus tard : course à plusieurs voitures, MATLAB.
   - recalibrer (mu, ClA, CdA, puissance) sur la trace de vitesse complète : V max et V min des virages rapides, pas seulement les secteurs ;
   - modéliser la sensibilité de l'adhérence à la charge (mu_load_sens), absente de vehicle_model.cpp ;
   - puis refaire la ligne et l'hybride. On attend un gain de 1 à 1,5 s.
+
+## 26. Recalage sur la trace de vitesse (22/12, ~06h)
+- `scripts/fit_speed_trace.py` : régression a_y(v) aux minima de VER → mu 2,748, ClA 2,673 ; V max → CdA 1,196.
+  - Fichier : `src/f1_dynamics/config/f1_monza_speedfit.yaml`.
+- OCP unifié, mu −4 % (data/params_speedfit96.yaml) : transitoire 75,74 s, ligne 76,68 s, secteurs −0,70 / −0,43 / −0,29 s.
+  - Ligne : `src/f1_track/data/raceline_mintime_speedfit96.csv`.
+- RESTE (dans l'ordre) :
+  1. tune_hybrid.py et final_comparison.py avec la ligne et les paramètres speedfit (F1Env(params=vehicle_params(<speedfit yaml>)), LINE=speedfit96) ;
+  2. twin.launch dyn_params:=f1_monza_speedfit.yaml ; controller_mpc.yaml : vehicle mu/cla/cda speedfit + ligne speedfit96 ; validation de 4 tours en direct ;
+  3. rapport final : README et doc. Le gain vient de l'optimisation par zone, pas du SAC ;
+  4. YOLO11n, vidéo de démo.
