@@ -113,7 +113,8 @@ public:
               if (std::find(available_.begin(), available_.end(), want) == available_.end()) {
                 r.successful = false; r.reason = "mode inconnu : " + want;
               } else {
-                pending_mode_ = want;   // appliqué au prochain passage de la ligne (moment sûr)
+                pending_mode_ = want;
+                stopped_ = false;   // un nouveau mode réarme après un arrêt de sécurité   // appliqué au prochain passage de la ligne (moment sûr)
                 RCLCPP_INFO(get_logger(), "mode %s demandé : appliqué au passage de la ligne", want.c_str());
               }
             }
@@ -154,6 +155,12 @@ public:
           have_ekf_ = true;
         });
       RCLCPP_INFO(get_logger(), "Commande sur l'état estimé par l'EKF (localization/odom)");
+      // surveillance de sécurité : âge du dernier recalage absolu et fraîcheur de l'EKF
+      fix_sub_ = create_subscription<std_msgs::msg::Float64>("localization/fix_age", 10,
+          [this](std_msgs::msg::Float64::SharedPtr f) {if (f->data < 1e5) {fix_age_ = f->data;} last_ekf_wall_ = now();});
+      degrade_s_ = declare_parameter("safety.degrade_fix_age", 1.0);
+      stop_s_ = declare_parameter("safety.stop_fix_age", 3.0);
+      safety_pub_ = create_publisher<std_msgs::msg::String>("controller/safety_state", rclcpp::QoS(1).transient_local());
     }
     frenet_sub_ = create_subscription<geometry_msgs::msg::Vector3Stamped>(
       "frenet_pose", 10, [this](geometry_msgs::msg::Vector3Stamped::SharedPtr m) {
@@ -177,7 +184,7 @@ private:
     f1_msgs::msg::ControlCmd m;
     m.header.stamp = now();
     m.steer_rate = c.steer_rate;
-    m.throttle_brake = c.throttle_brake;
+    m.throttle_brake = safety(c.throttle_brake);
     cmd_pub_->publish(m);
     lap_timing(c.idx, rclcpp::Time(s.header.stamp));
   }
@@ -214,6 +221,32 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr lap_pub_;
   rclcpp::Subscription<f1_msgs::msg::VehicleState>::SharedPtr state_sub_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr ekf_sub_;
+
+  // OK : commande normale ; DEGRADE : plus d'accélération (la voiture ralentit en gardant sa trajectoire) ;
+  // ARRET : freinage contrôlé jusqu'à l'arrêt, verrouillé (réarmement : nouveau driving_mode)
+  double safety(double tb)
+  {
+    if (!use_ekf_ || !have_ekf_ || !fix_sub_ || last_ekf_wall_.nanoseconds() == 0) {return tb;}
+    const double ekf_age = (now() - last_ekf_wall_).seconds();
+    std::string st = "OK";
+    if (stopped_ || fix_age_ > stop_s_ || ekf_age > 0.5) {st = "ARRET"; stopped_ = true;}
+    else if (fix_age_ > degrade_s_ || ekf_age > 0.1) {st = "DEGRADE";}
+    if (st != safety_state_) {
+      safety_state_ = st;
+      std_msgs::msg::String msg; msg.data = st; safety_pub_->publish(msg);
+      RCLCPP_WARN(get_logger(), "sécurité : %s (dernier recalage il y a %.1f s)", st.c_str(), fix_age_);
+    }
+    if (st == "ARRET") {return state_ && state_->vx > 1.0 ? -0.4 : -1.0;}
+    if (st == "DEGRADE") {return std::min(tb, 0.0);}
+    return tb;
+  }
+
+  rclcpp::Subscription<std_msgs::msg::Float64>::SharedPtr fix_sub_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr safety_pub_;
+  double fix_age_{0.0}, degrade_s_{1.0}, stop_s_{3.0};
+  rclcpp::Time last_ekf_wall_{0, 0, RCL_ROS_TIME};
+  bool stopped_{false};
+  std::string safety_state_{"OK"};
 
   void apply_mode(const std::string & name)
   {

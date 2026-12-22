@@ -41,6 +41,7 @@ public:
 
     pub_ = create_publisher<nav_msgs::msg::Odometry>("localization/odom", 10);
     pub_err_ = create_publisher<std_msgs::msg::Float64>("localization/error_m", 10);
+    pub_fix_ = create_publisher<std_msgs::msg::Float64>("localization/fix_age", 10);
     pub_rej_ = create_publisher<std_msgs::msg::Float64>("localization/lidar_rejects", 10);
     lidar_gate_m_ = declare_parameter("lidar_gate_m", 3.0);
     auto qos = rclcpp::SensorDataQoS();
@@ -98,6 +99,7 @@ private:
     }
     lidar_rejects_ = 0;
     ekf_.update_position(x, y, sig);
+    last_fix_ = last_imu_;
     ekf_.update_heading(psi, std::sqrt(m.pose.covariance[35]));
   }
 
@@ -105,6 +107,7 @@ private:
   {
     double x = m.pose.pose.position.x, y = m.pose.pose.position.y;
     if (!ekf_.initialized()) {
+      last_fix_ = rclcpp::Time(m.header.stamp);
       ekf_.reset(x, y, yaw_, wheel_);  // initialisation toujours par le GNSS (comme au départ des stands)
       return;
     }
@@ -117,6 +120,7 @@ private:
     x += (s(Ekf::VX) * c - s(Ekf::VY) * sn) * lat;
     y += (s(Ekf::VX) * sn + s(Ekf::VY) * c) * lat;
     ekf_.update_position(x, y, gnss_sigma_);
+    last_fix_ = last_imu_;
   }
 
   void publish(const builtin_interfaces::msg::Time & stamp)
@@ -139,6 +143,8 @@ private:
     o.twist.twist.angular.z = ekf_.yaw_rate();
     o.twist.covariance[0] = P(3, 3); o.twist.covariance[7] = P(4, 4);
     pub_->publish(o);
+    // âge du dernier recalage absolu (GNSS ou LiDAR) : au-delà, l'EKF ne fait plus que de l'estime
+    std_msgs::msg::Float64 fa; fa.data = (last_imu_ - last_fix_).seconds(); pub_fix_->publish(fa);
     if (has_truth_) {
       std_msgs::msg::Float64 e;
       e.data = std::hypot(s(Ekf::X) - truth_.pose.pose.position.x, s(Ekf::Y) - truth_.pose.pose.position.y);
@@ -160,7 +166,8 @@ private:
   bool use_gnss_{true}, use_lidar_{true};
   double lidar_gate_m_{3.0};
   int lidar_rejects_{0};
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_rej_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_rej_, pub_fix_;
+  rclcpp::Time last_fix_{0, 0, RCL_ROS_TIME};
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_gnss_, sub_truth_;
   rclcpp::Subscription<std_msgs::msg::Float64>::SharedPtr sub_wheel_;
 };

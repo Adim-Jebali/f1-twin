@@ -596,3 +596,13 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - le QSS ne modélise ni l'équilibre avant/arrière ni la répartition de freinage. Ces deux réglages restent à évaluer avec le modèle dynamique (f1_gym), ce qui demande une API pour les changer ;
   - le gain est à confirmer par OCP + réglage robuste du MPC pour ce réglage, non fait.
 - Moins d'appui veut aussi dire moins de marge en virage rapide : à vérifier avec robustness.py avant d'adopter ce réglage.
+
+## 39. Surveillance de sécurité (mode EKF)
+- L'EKF publie `localization/fix_age` (Float64) : l'âge du dernier recalage absolu, GNSS ou LiDAR.
+- Le contrôleur publie `controller/safety_state` (String, transient local) :
+  - OK ;
+  - DEGRADE si fix_age > 1 s ou EKF muet depuis plus de 0,1 s : plus d'accélération, la voiture garde sa trajectoire ;
+  - ARRET si fix_age > 3 s ou EKF muet depuis plus de 0,5 s : freinage contrôlé à −0,4 jusqu'à l'arrêt, puis −1. Verrouillé ; un nouveau `driving_mode` réarme.
+  - Paramètres : safety.degrade_fix_age, safety.stop_fix_age.
+- Essai en direct : GNSS et LiDAR coupés à 114 km/h → DEGRADE après 0,8 s, ARRET après 2,8 s, voiture arrêtée sur la piste, 0 sortie.
+- GNSS seul coupé : le LiDAR continue de recaler, donc OK (§36).
