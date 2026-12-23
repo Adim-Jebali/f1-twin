@@ -725,3 +725,8 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 - L'hybride a presque la fiabilité du profil sûr (37 contre 38/40) tout en restant 0,9 s plus rapide en médiane. C'est **le meilleur compromis**.
 - Contrôleur : mode `mpc_hybrid` (profil robuste + mu_est), ajouté automatiquement à driving_modes_available ; topic `controller/mu_ratio` (Float64, 10 Hz).
 - **En direct (sim exacte) : passage robuste → hybride ; 1:20,439 et 1:20,499, 0 sortie, mu_ratio 0,991.**
+
+## 50. Rangement (23/12) : archive/ (git mv, tag avant-rangement)
+- Déplacés : CARLA, SAC, réglages et lignes rejetés. Voir archive/README.md.
+- Gardés, car encore utilisés : configs qualif/sûr (dashboard), policy_bc.onnx (test), f1_monza*.yaml (scripts, tests), Monza.csv (build_monza_data), Opponents.cs (désactivé, F1_OPPONENTS=0).
+- Compilation OK ; 32 tests, 0 échec. Retour arrière : git checkout avant-rangement.
