@@ -224,14 +224,16 @@ document.querySelectorAll('#views button').forEach(b => b.onclick = () => { view
 let car = null, lastDraw = 0, cloud = null, lidar = null, cloudT = 0;
 $('cloudV').onclick = e => { const m = e.target.dataset.m; if (!m || !cloud) return; cloud.view(m); document.querySelectorAll('#cloudV button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); };
 $('cScan').onchange = e => cloud && (cloud.show.scan = e.target.checked); $('cMap').onchange = e => cloud && (cloud.show.map = e.target.checked);
+$('cWorld').onchange = e => { if (cloud) cloud.show.world = e.target.checked; $('worldK').hidden = !e.target.checked; };
 function drawCloud() {
-  if (!cloud) { cloud = Cloud3D($('cloud')); if (!cloud) return; cloud.load(); }
+  if (!cloud) { cloud = Cloud3D($('cloud')); if (!cloud) return; }
   const ok = F && (replay || live && live.live); cloud.draw(ok ? F : null, F ? now() : null);
-  const on = !replay && live && lidar && lidar.on, m = cloud.info;
+  const on = !replay && live && lidar && lidar.on, {world, map} = cloud.layers, txt = (l, ok) => l.info ? ok(l.info) : l.state === 'absente' ? 'introuvable' : l.state === 'charge' ? 'chargement' : 'masquée';
   set('scanT', on ? `${nf(lidar.n)} points, ${nf(lidar.hz, 1)} fois par seconde` + (lidar.icp ? `, recalage ${lidar.icp.ok ? 'à ' + nf(lidar.icp.rmse * 100) + ' cm' : 'rejeté'}` : '') : 'aucun point reçu');
-  set('mapT', m ? `${nf(m.n / 1e6, 1)} million de points, faite le ${m.date}` : cloud.state === 'absente' ? 'introuvable' : 'chargement');
+  set('worldT', txt(world, i => `${nf(i.n / 1e6, 1)} millions de points, tirés de la scène`));
+  set('mapT', txt(map, i => `${nf(i.n / 1e6, 1)} million de points, faite le ${i.date}`));
   const wait = !replay && live && live.live && performance.now() - cloudT < 3000;
-  const msg = on || wait ? '' : replay ? "Le rejeu ne contient pas les balayages : seule la carte enregistrée s'affiche." : !live ? 'Le serveur du dashboard ne répond pas.' : !live.live ? "Le jumeau est arrêté : seule la carte enregistrée s'affiche." : lidar && lidar.age != null && lidar.age < 20 ? `Unity n'envoie presque plus de balayages (dernier il y a ${nf(lidar.age, 0)} s). Si sa fenêtre est réduite, rouvrez-la.` : "Le LiDAR n'envoie rien : Unity n'est pas lancé ou n'est pas connecté."; set('noLidar', msg); $('noLidar').hidden = !msg;
+  const msg = on || wait ? '' : replay ? "Le rejeu ne contient pas les balayages du LiDAR." : !live ? 'Le serveur du dashboard ne répond pas.' : !live.live ? "Le jumeau est arrêté : pas de balayage en direct." : lidar && lidar.age != null && lidar.age < 20 ? `Unity n'envoie presque plus de balayages (dernier il y a ${nf(lidar.age, 0)} s). Si sa fenêtre est réduite, rouvrez-la.` : "Le LiDAR n'envoie rien : Unity n'est pas lancé ou n'est pas connecté."; set('noLidar', msg); $('noLidar').hidden = !msg;
 }
 function loop(t) {
   requestAnimationFrame(loop); if (t - lastDraw < 30) return; lastDraw = t;

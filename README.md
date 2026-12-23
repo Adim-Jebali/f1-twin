@@ -28,10 +28,13 @@ Températures et usure des pneus, carburant, rapport engagé et régime moteur n
 
 ## Nuage de points
 
-L'onglet « Nuage de points » superpose deux sources, chacune avec sa case à cocher :
+L'onglet « Nuage de points » superpose trois sources, chacune avec sa case à cocher :
 
-- en jaune, le balayage en direct du LiDAR d'Unity (`/sensors/lidar/points`), placé avec la position exacte de la voiture à l'horodatage du balayage. Au plus 12 000 points par balayage sont envoyés au navigateur ;
-- en gris-bleu, la carte de Monza déjà enregistrée (`data/monza_lidar_map.pcd`), convertie une seule fois en `enregistrements/carte3d.bin`.
+- le monde complet d'Unity (arbres, bâtiments, tribunes, murs, rails, routes), coloré par type d'objet. `monde3d.py` relit les mêmes fichiers qu'Unity (`monza.csv`, `monza_osm.txt`, `raceline.csv`) et répartit 5,3 millions de points sur les surfaces. **Ce ne sont pas des mesures du LiDAR.** Contrôle : 99 % des points de la carte LiDAR sont à moins de 0,65 m de ce nuage. Si `OsmBuilder.cs` ou `TrackDecor.cs` change de géométrie, `monde3d.py` doit suivre ;
+- en jaune, le balayage en direct du LiDAR (`/sensors/lidar/points`), placé avec la position exacte de la voiture à l'horodatage du balayage. Au plus 12 000 points par balayage sont envoyés au navigateur ;
+- en gris-bleu (masquée au départ), la carte construite avec le LiDAR (`data/monza_lidar_map.pcd`), limitée à 80 m et à 8 m de haut.
+
+Les deux nuages fixes sont calculés une fois dans `enregistrements/` puis relus. Bâtiments, bois et routes : © contributeurs OpenStreetMap (ODbL).
 
 L'abonnement au LiDAR n'existe que lorsque l'onglet est affiché. Si la fenêtre d'Unity est réduite, l'éditeur tombe à moins d'un balayage par seconde (environ 6 en temps normal) et la vue le signale. Le rejeu ne contient pas les balayages.
 

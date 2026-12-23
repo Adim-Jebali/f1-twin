@@ -55,7 +55,9 @@
       <div id="v-cloud" class="view"><canvas id="cloud" aria-label="Nuage de points LiDAR autour de la voiture"></canvas>
         <div class="cl top"><div class="seg" id="cloudV"><button data-m="suivi" aria-pressed="true">Derrière</button><button data-m="dessus" aria-pressed="false">Dessus</button><button data-m="circuit" aria-pressed="false">Circuit entier</button></div></div>
         <div class="cl src"><label><input type="checkbox" id="cScan" checked><i class="dot live"></i><span>Balayage en direct<small id="scanT">–</small></span></label>
-          <label><input type="checkbox" id="cMap" checked><i class="dot map"></i><span>Carte enregistrée<small id="mapT">–</small></span></label></div>
+          <label><input type="checkbox" id="cWorld" checked><i class="dot world"></i><span>Monde complet d'Unity<small id="worldT">–</small></span></label>
+          <label><input type="checkbox" id="cMap"><i class="dot map"></i><span>Carte vue par le LiDAR<small id="mapT">–</small></span></label></div>
+        <div class="cl keys" id="worldK"><span><i style="background:#4a9e45"></i>Arbres</span><span><i style="background:#d1b891"></i>Maisons</span><span><i style="background:#b35a3d"></i>Toits</span><span><i style="background:#99a3b3"></i>Tribunes, hangars</span><span><i style="background:#b8bcc4"></i>Murs et rails</span></div>
         <p id="noLidar" hidden></p>
         <p class="hint">Glisser pour tourner, molette pour zoomer</p></div>
       <div id="v-car" class="view"><canvas id="car" aria-label="Voiture en 3D"></canvas>

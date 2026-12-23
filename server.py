@@ -756,12 +756,21 @@ class Reference_(tornado.web.RequestHandler):
         self.write(self.ref.static())
 
 
+def world_cloud(_ref):
+    """Monde complet d'Unity en points (monde3d.py, processus à part pour ne pas bloquer le flux en direct)."""
+    r = subprocess.run(["nice", "-n", "10", sys.executable, str(HERE / "monde3d.py"), "--si-besoin"], capture_output=True, text=True)
+    if r.returncode:
+        print("monde3d :", r.stderr[-400:])
+        return None
+    return REC / "monde3d.bin"
+
+
 class Cloud(tornado.web.RequestHandler):
-    def initialize(self, ref):
-        self.ref = ref
+    def initialize(self, ref, make):
+        self.ref, self.make = ref, make
 
     async def get(self):
-        p = await tornado.ioloop.IOLoop.current().run_in_executor(None, cloud_map, self.ref)
+        p = await tornado.ioloop.IOLoop.current().run_in_executor(None, self.make, self.ref)
         if p is None:
             raise tornado.web.HTTPError(404)
         self.set_header("Content-Type", "application/octet-stream")
@@ -810,7 +819,8 @@ def main():
     twin, unet = Twin(ref, Predictor()), UNet()
     app = tornado.web.Application([
         (r"/ws", Socket, dict(twin=twin, unet=unet)), (r"/api/reference", Reference_, dict(ref=ref)),
-        (r"/api/replay", Replay), (r"/api/carte3d", Cloud, dict(ref=ref)),
+        (r"/api/replay", Replay), (r"/api/carte3d", Cloud, dict(ref=ref, make=cloud_map)),
+        (r"/api/monde3d", Cloud, dict(ref=ref, make=world_cloud)),
         (r"/(.*)", Static, dict(path=str(HERE / "web"), default_filename="index.html"))])
     app.listen(a.port, address="127.0.0.1")
     tick = [0]
