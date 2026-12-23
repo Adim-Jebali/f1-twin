@@ -730,3 +730,4 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 - Déplacés : CARLA, SAC, réglages et lignes rejetés. Voir archive/README.md.
 - Gardés, car encore utilisés : configs qualif/sûr (dashboard), policy_bc.onnx (test), f1_monza*.yaml (scripts, tests), Monza.csv (build_monza_data), Opponents.cs (désactivé, F1_OPPONENTS=0).
 - Compilation OK ; 32 tests, 0 échec. Retour arrière : git checkout avant-rangement.
+- Code mort retiré : gouverneur de dérive (mpc, f1g_set_slip, robustness.py), Opponents.cs (archive/unity/). 32 tests OK, aucune erreur de compilation Unity. Pas de LICENSE : à choisir par Adim avant toute publication.

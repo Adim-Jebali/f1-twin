@@ -61,7 +61,7 @@ public class SensorSuite : MonoBehaviour
         var mpb = new MaterialPropertyBlock();
         foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
         {
-            bool isCar = mr.transform.IsChildOf(transform) || mr.GetComponentInParent<Opponents>() != null;
+            bool isCar = mr.transform.IsChildOf(transform);
             if (!isCar && mr.GetComponent<Collider>() == null && mr.GetComponent<MeshFilter>() != null)
                 mr.gameObject.AddComponent<MeshCollider>();
             mpb.SetColor("_SegColor", isCar ? (Color)Classes[Classes.Length - 1].col : ClassColor(mr.name));

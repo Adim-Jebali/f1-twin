@@ -143,12 +143,6 @@ Command Mpc::compute(const VehicleSnapshot & s, double dt)
       const int z = std::clamp(static_cast<int>(6.0 * sz / line_.length()), 0, 5);
       return p_.zone_scale[z];
     };
-  if (p_.slip_beta_max > 0.0) {
-    const double beta = std::abs(std::atan2(s.vy, std::max(s.vx, 5.0)));
-    const double ex = beta / p_.slip_beta_max - 1.0;
-    grip_adapt_ += dt * (ex > 0.0 ? -p_.slip_k_down * ex : p_.slip_k_up);
-    grip_adapt_ = std::clamp(grip_adapt_, p_.slip_floor, 1.0);
-  }
   if (p_.mu_est) {
     // force latérale mesurée (repère véhicule) contre le modèle à adhérence unitaire : Fy = mu * phi
     if (have_prev_ && dt > 0.0) {

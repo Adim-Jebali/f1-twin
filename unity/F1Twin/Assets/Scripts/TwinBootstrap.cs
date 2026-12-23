@@ -59,7 +59,6 @@ public class TwinBootstrap : MonoBehaviour
         var first = TrackBuilder.FirstPose;
         car.SetPositionAndRotation(first.Item1, first.Item2);
         wheelFL = car.Find("Roue AV G"); wheelFR = car.Find("Roue AV D");
-        Opponents.Spawn(transform, car);              // voitures adverses (F1_OPPONENTS=N), avant SensorSuite pour la segmentation
         car.gameObject.AddComponent<SensorSuite>();   // LiDAR 3D, caméra RGB, segmentation -> ROS 2
 
         var cam = new GameObject("Camera poursuite").AddComponent<Camera>();

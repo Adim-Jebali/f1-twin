@@ -6,3 +6,4 @@
   - enveloppe d'adhérence (mu 3,13, ClA 2,03) : erreur moyenne de Vmin dégradée, de 8,7 à 10,2 ;
   - aileron −15 % : +2,4 s en OCP ;
   - anciennes trajectoires legacy (78,18 s), remplacées par speedfit96.
+- `unity/` : voitures adverses (Opponents.cs), retirées : le projet n'a qu'une voiture.

@@ -30,9 +30,6 @@ struct MpcParams
   bool inverse_longitudinal{true};
   // échelle de vitesse par zone de piste (hybride MPC + RL : réglée par recherche de politique sur libf1_gym)
   std::array<double, 6> zone_scale{{1, 1, 1, 1, 1, 1}};
-  // gouverneur d'adhérence : si la dérive |beta| dépasse slip_beta_max, la vitesse visée baisse (adhérence
-  // supposée plus faible), puis remonte lentement ; 0 = désactivé
-  double slip_beta_max{0.0}, slip_k_down{4.0}, slip_k_up{0.02}, slip_floor{0.85};
   // estimation d'adhérence en ligne (moindres carrés récursifs sur la force latérale mesurée) : hybride
   // modèle + apprentissage ; la vitesse visée suit sqrt(mu_estimé / mu_modèle), bornée à [mu_est_floor, mu_est_ceil]
   bool mu_est{false};
