@@ -58,7 +58,7 @@ private:
   Raceline line_;
   MpcParams p_;
   double grip_adapt_{1.0};
-  double rls_num_{0.0}, rls_den_{0.0};
+  double rls_num_{0.0}, rls_den_{0.0}, ax_f_{0.0};
   bool have_prev_{false};
   VehicleSnapshot prev_{};
   double integral_{0.0}, ey_{0.0};

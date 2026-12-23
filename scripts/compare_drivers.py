@@ -15,7 +15,7 @@ from f1_gym import F1Env, ROOT, vehicle_params  # noqa: E402
 env = F1Env(raceline=ROOT / "src/f1_track/data/raceline_mintime_speedfit96.csv",
             params=vehicle_params(ROOT / "src/f1_dynamics/config/f1_monza_speedfit.yaml"))
 env.lib.f1g_mu_ratio.restype = C.c_double; env.lib.f1g_mu_ratio.argtypes = [C.c_void_p]
-for f in ("f1g_set_mpc", "f1g_perturb", "f1g_set_adapt"):
+for f in ("f1g_set_mpc", "f1g_perturb", "f1g_set_adapt", "f1g_set_noise"):
     getattr(env.lib, f).argtypes = [C.c_void_p, C.POINTER(C.c_double)]
 modes = yaml.safe_load(open(ROOT / "src/f1_control/config/controller_mpc.yaml"))["controller"]["ros__parameters"]["modes"]
 pol = ort.InferenceSession(str(ROOT / "models" / __import__("os").environ.get("POLICY", "policy_bc_robust.onnx")), providers=["CPUExecutionProvider"])
@@ -24,6 +24,7 @@ pol = ort.InferenceSession(str(ROOT / "models" / __import__("os").environ.get("P
 def lap(driver, pert):
     env.lib.f1g_set_mpc(env.h, (C.c_double * 11)(*modes["mpc_safe" if driver.startswith("mpc_safe") else ("mpc_qualif" if driver.startswith("mpc_qualif") else "mpc_robust")]))
     env.lib.f1g_set_adapt(env.h, (C.c_double * 4)(1.0 if driver.endswith("_adapt") else 0.0, FORGET, 0.85, 1.02))
+    env.lib.f1g_set_noise(env.h, (C.c_double * 4)(*NOISE))
     env.lib.f1g_perturb(env.h, (C.c_double * 6)(*pert))
     o = env.reset(s0=0.0)
     while True:
@@ -37,6 +38,7 @@ def lap(driver, pert):
             return i["lap_time"]
 
 
+NOISE = (0.022, 0.104, 0.152, 0.002) if __import__("os").environ.get("EKF") else (0, 0, 0, 0)   # mesuré en direct
 FORGET = float(__import__("os").environ.get("FORGET", 0.995))
 rng = np.random.default_rng(7); draws = [(1, 1, 1, 1, 0, 0)]
 for _ in range(40):

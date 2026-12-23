@@ -44,7 +44,7 @@ Hors ligne (Python) : télémétrie OpenF1, calibrage, trajectoire en temps mini
 | Recalage aéro/adhérence sur la trace de vitesse de VER, puis nouvelle ligne et nouveau réglage hybride | **1:18.30 en direct** (profil qualif, fragile : 2/40 sous perturbations) |
 | Réglage robuste (pire cas sur 11 perturbations) | 1:20.22 en direct ; 29/40 sous perturbations |
 | Conduite sur l'état estimé par l'EKF, puis GNSS coupé en roulant (LiDAR + IMU) | 1:20.34, puis 1:20.33 sans GNSS, 0 sortie |
-| Hybride MPC + adhérence estimée en ligne (moindres carrés récursifs) | **37/40** sous perturbations, 1:20.44 en direct |
+| Hybride MPC + adhérence estimée en ligne (moindres carrés récursifs) | **35/40** sous perturbations avec un état bruité comme l'EKF (MPC robuste 29/40) ; 1:20.36 en direct sur EKF |
 | IA d'imitation entraînée sur des voitures variées (randomisation de domaine) | 80.31 s, 25/40 (contre 18/40 sans) |
 | MPCC (CasADi/IPOPT, modèle non linéaire) | 81.0 s, plus lent que le MPC : non intégré |
 | Optimisation du réglage (aileron, équilibre, freinage) | réglage calibré conservé (aileron −15 % : +2.4 s en OCP) |
@@ -77,13 +77,15 @@ docker run --rm -it --net=host f1-twin                    # jumeau headless ; Un
 
 ## Modes de conduite et sécurité
 
-| Mode (`driving_mode`) | Tour nominal | Tours finis sur 40 tirages | Usage |
-|---|---|---|---|
-| `mpc_qualif` | 78.23 s | 2 | tour rapide, conditions idéales |
-| `mpc_robust` (défaut) | 80.23 s | 29 | course |
-| `mpc_hybrid` | 80.43 s | 37 | course, adhérence inconnue |
-| `mpc_safe` | 81.82 s | 38 | conditions dégradées |
-| `imitation` | 80.31 s | 25 | réseau ONNX (clone du MPC) |
+| Mode (`driving_mode`) | Tour nominal | Tours finis sur 40 tirages (état exact) | Idem, état bruité comme l'EKF | Usage |
+|---|---|---|---|---|
+| `mpc_qualif` | 78.23 s | 2 | — | tour rapide, conditions idéales |
+| `mpc_robust` (défaut) | 80.23 s | 29 | 29 (médiane 80.56 s) | course |
+| `mpc_hybrid` | 80.77 s | 35 | 35 (médiane 81.73 s) | course, adhérence inconnue |
+| `mpc_safe` | 81.82 s | 38 | 38 (médiane 82.13 s) | conditions dégradées |
+| `imitation` | 80.31 s | 25 | — | réseau ONNX (clone du MPC) |
+
+Tirages : simulation hors ligne (libf1_gym, même modèle et même contrôleur que le jumeau), graine 7. « État exact » : le contrôleur reçoit l'état du simulateur. « État bruité » : bruit et biais mesurés en direct sur la sortie de l'EKF (vx : biais 0,15 m/s, écart-type 0,02 ; vy : 0,10 m/s ; r : 0,002 rad/s). Les temps « en direct » viennent du jumeau ROS 2 (état exact, sauf mention EKF).
 
 - Changement en roulant, appliqué au passage de la ligne : `ros2 param set /controller driving_mode mpc_hybrid` (ou depuis le dashboard). Mode actif : `controller/driving_mode_active` ; adhérence estimée : `controller/mu_ratio`.
 - Conduite sur capteurs : `controller_mpc_robust_ekf.yaml` (`state_source: ekf`). GNSS et LiDAR se coupent en roulant : `ros2 param set /ekf_localization use_gnss false`.

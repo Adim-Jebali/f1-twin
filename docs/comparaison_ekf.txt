@@ -1,0 +1,3 @@
+mpc_robust  nominal 80.370 s | Monte-Carlo : 29/40 tours finis, médiane 80.560 s
+mpc_robust_adapt nominal 80.960 s | Monte-Carlo : 35/40 tours finis, médiane 81.730 s
+mpc_safe    nominal 81.970 s | Monte-Carlo : 38/40 tours finis, médiane 82.125 s

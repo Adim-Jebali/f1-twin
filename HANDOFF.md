@@ -731,3 +731,23 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 - Gardés, car encore utilisés : configs qualif/sûr (dashboard), policy_bc.onnx (test), f1_monza*.yaml (scripts, tests), Monza.csv (build_monza_data), Opponents.cs (désactivé, F1_OPPONENTS=0).
 - Compilation OK ; 32 tests, 0 échec. Retour arrière : git checkout avant-rangement.
 - Code mort retiré : gouverneur de dérive (mpc, f1g_set_slip, robustness.py), Opponents.cs (archive/unity/). 32 tests OK, aucune erreur de compilation Unity. Pas de LICENSE : à choisir par Adim avant toute publication.
+
+## 51. Hybride sur état EKF : estimation stabilisée (constat du fil du dashboard)
+- Cause du constat (mu_ratio instable sur EKF, écart-type 0,051, 11 % du temps au plancher) :
+  - l'estimateur dérivait vy, alors que l'EKF a un bruit de 0,10 m/s sur vy (mesuré) ;
+  - les mises à jour asynchrones de l'état entre deux ticks du contrôleur s'y ajoutaient.
+- Correction :
+  - ay ≈ vx·r (régime établi), sans dérivée de vy ;
+  - ax filtré (constante d'environ 0,2 s).
+- **En direct sur EKF** : mu_ratio moyen 0,997, écart-type 0,018 (contre 0,051), 0 % au plancher, 16 % au plafond ; tour 1:20,359, 0 sortie.
+- Gym : f1g_set_noise(h, [σvx, σvy, biais vx, σr]) ; compare_drivers.py avec EKF=1 utilise les bruits mesurés (0,022 / 0,104 / 0,152 / 0,002).
+- **40 tirages, graine 7 :**
+
+| Pilote | État exact | État bruité comme l'EKF |
+|---|---|---|
+| MPC robuste | 29/40 | 29/40 (80,37 s) |
+| Hybride v2 | 35/40, 80,77 s | 35/40, 80,96 s, médiane 81,73 s |
+| MPC sûr | 38/40 | 38/40, médiane 82,13 s |
+
+  - Le 37/40 de §49 venait de l'état exact, avec la v1 (dérivée de vy). Il est remplacé par 35/40.
+- **PID** : le SIGTERM du jumeau isolé du dashboard venait de moi, avec un `pgrep -f` sur le chemin d'installation. Désormais, je n'arrête que les enfants de mon launch (`pgrep -P <pid_launch>`).

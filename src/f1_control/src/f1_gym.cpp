@@ -1,6 +1,7 @@
 // libf1_gym : environnement d'apprentissage en C (ctypes), construit sur le MÊME modèle dynamique (f1_dynamics)
 // et le MÊME MPC que le jumeau. Sert à générer les démonstrations (clonage du MPC, bruit DART) et au SAC.
 // Pas de contrôle : 10 ms (100 Hz, comme le nœud controller), 10 sous-pas RK4 de 1 ms.
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -14,6 +15,7 @@ namespace
 {
 struct Env
 {
+  std::array<double, 4> noise{{0, 0, 0, 0}};
   f1_control::Raceline line;
   f1_dynamics::VehicleModel model;
   f1_dynamics::VehicleParams nominal;
@@ -95,6 +97,8 @@ void f1g_set_adapt(void * h, const double * p)
   e->mp.mu_est = p[0] > 0.5; e->mp.mu_est_forget = p[1]; e->mp.mu_est_floor = p[2]; e->mp.mu_est_ceil = p[3];
   e->mpc = std::make_unique<f1_control::Mpc>(e->line, e->mp);
 }
+// bruit d'état pour le contrôleur : [sigma vx, sigma vy, biais vx, sigma r]
+void f1g_set_noise(void * h, const double * p) {auto * e = static_cast<Env *>(h); for (int k = 0; k < 4; ++k) {e->noise[k] = p[k];}}
 double f1g_mu_ratio(void * h) {return static_cast<Env *>(h)->mpc->mu_ratio();}
 
 void f1g_destroy(void * h) {delete static_cast<Env *>(h);}
@@ -133,7 +137,12 @@ void f1g_obs(void * h, float * out)
 void f1g_expert(void * h, float * act)
 {
   auto * e = static_cast<Env *>(h);
-  const auto c = e->mpc->compute(snap(e->s), 0.01);
+  auto sn = snap(e->s);
+  if (e->noise[0] > 0.0 || e->noise[1] > 0.0) {   // état bruité comme celui de l'EKF (mesuré en direct)
+    std::normal_distribution<double> n01(0.0, 1.0);
+    sn.vx += e->noise[2] + e->noise[0] * n01(e->rng); sn.vy += e->noise[1] * n01(e->rng); sn.r += e->noise[3] * n01(e->rng);
+  }
+  const auto c = e->mpc->compute(sn, 0.01);
   act[0] = float(c.steer_rate / e->mp.max_steer_rate);
   act[1] = float(c.throttle_brake);
 }

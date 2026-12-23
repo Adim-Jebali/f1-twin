@@ -146,8 +146,11 @@ Command Mpc::compute(const VehicleSnapshot & s, double dt)
   if (p_.mu_est) {
     // force latérale mesurée (repère véhicule) contre le modèle à adhérence unitaire : Fy = mu * phi
     if (have_prev_ && dt > 0.0) {
-      const double ay = (s.vy - prev_.vy) / dt + s.vx * s.r;
-      const double ax = (s.vx - prev_.vx) / dt - s.vy * s.r;
+      // ay ≈ vx·r (régime établi) : dériver vy amplifie le bruit de l'état estimé (EKF) et les pas irréguliers
+      // entre deux mises à jour ; ax est filtré (constante ~0,2 s) pour écarter freinage et accélération forts
+      const double ay = s.vx * s.r;
+      ax_f_ += 0.05 * ((s.vx - prev_.vx) / dt - ax_f_);
+      const double ax = ax_f_;
       const double vxs = std::max(s.vx, 5.0), L = p_.lf + p_.lr, g0 = 9.81;
       const double aero = 0.5 * p_.rho_air * p_.cla * (s.vx * s.vx + s.vy * s.vy);
       const double fzf = p_.mass * g0 * p_.lr / L + p_.balance_front * aero;
