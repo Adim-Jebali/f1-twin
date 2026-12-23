@@ -751,3 +751,10 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 
   - Le 37/40 de §49 venait de l'état exact, avec la v1 (dérivée de vy). Il est remplacé par 35/40.
 - **PID** : le SIGTERM du jumeau isolé du dashboard venait de moi, avec un `pgrep -f` sur le chemin d'installation. Désormais, je n'arrête que les enfants de mon launch (`pgrep -P <pid_launch>`).
+
+## 52. Plans de démo (23/12, 03h20)
+- Lancer Unity avec `F1_DEMO=1` : vue Game agrandie, sans bandeau ROS (Assets/Editor/DemoView.cs, TwinBootstrap.cs). Sans la variable, la vue Game redevient normale.
+- Enregistrement continu de 3 minutes (ffmpeg x11grab, recadré sur la vue de jeu, mis à l'échelle en 1920×1080, 30 i/s) : demo_clips/raw.mp4 (hors git).
+- Mode mpc_hybrid sur EKF ; GNSS coupé de s=306 à 1 615 m. Tours 1:20,469 (avec la coupure) et 1:20,389, 0 sortie.
+- Plans (demo_clips/, versions web légères dans demo_clips/web/) : 01 ligne droite, 02 première chicane, 03 Ascari, 04 Parabolica, 05 GPS coupé.
+- Application.runInBackground = true : LiDAR à 8,6-9,4 Hz que la fenêtre soit au premier plan ou non.
