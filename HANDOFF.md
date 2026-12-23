@@ -695,3 +695,12 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - **imitation randomisée : 80,31 s, 25/40, médiane 80,46 s** ;
   - MPC robuste : 80,23 s, 29/40 ; MPC sûr : 81,82 s, 38/40.
 - La randomisation gagne +7 tours finis et coûte 0,28 s. L'IA reste un peu moins robuste que son expert, car elle ne fait qu'imiter un MPC qui ne connaît pas non plus le véhicule.
+
+## 48. Ailerons −15 % : NON confirmé par l'OCP dynamique
+- Paramètres : data/params_wing85_96.yaml et f1_dynamics/config/f1_monza_wing85.yaml (ClA ×0,85, CdA −0,15·ClA/1,8).
+- OCP tour complet (homotopie depuis speedfit96) : **ligne 79,12 s, contre 76,68 s avec le réglage actuel, soit +2,4 s**.
+  - S1 −0,64 s (moins de traînée), S2 +1,48 s (Lesmo, Ascari), S3 +0,23 s par rapport à VER.
+  - Ligne : data/raceline_mintime_wing85_96.csv.
+- Le QSS (−0,37 s) surestimait le gain : il ignore la dynamique de lacet et l'adhérence combinée. Avec le modèle complet, la perte d'appui coûte plus en virage rapide que la traînée gagnée en ligne droite.
+- Réserve : NLP non convexe, un optimum local reste possible. Non relancé.
+- **Réglage actuel conservé.**
