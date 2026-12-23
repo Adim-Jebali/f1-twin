@@ -17,7 +17,7 @@ env = F1Env(raceline=ROOT / "src/f1_track/data/raceline_mintime_speedfit96.csv",
 for f in ("f1g_set_mpc", "f1g_perturb"):
     getattr(env.lib, f).argtypes = [C.c_void_p, C.POINTER(C.c_double)]
 modes = yaml.safe_load(open(ROOT / "src/f1_control/config/controller_mpc.yaml"))["controller"]["ros__parameters"]["modes"]
-pol = ort.InferenceSession(str(ROOT / "models/policy_bc_robust.onnx"), providers=["CPUExecutionProvider"])
+pol = ort.InferenceSession(str(ROOT / "models" / __import__("os").environ.get("POLICY", "policy_bc_robust.onnx")), providers=["CPUExecutionProvider"])
 
 
 def lap(driver, pert):
@@ -39,9 +39,9 @@ for _ in range(40):
     draws.append((rng.uniform(0.92, 1.03), rng.uniform(1.0, 1.04), rng.uniform(0.97, 1.05), rng.uniform(0.95, 1.05),
                   w * np.cos(th), w * np.sin(th)))
 out = []
-for d in ("mpc_robust", "mpc_safe", "imitation"):
+for d in __import__("os").environ.get("DRIVERS", "mpc_robust,mpc_safe,imitation").split(","):
     r = [lap(d, p) for p in draws]
     ok = [t for t in r[1:] if t]
     out.append(f"{d:11s} nominal {r[0]:.3f} s | Monte-Carlo : {len(ok)}/40 tours finis, médiane {np.median(ok):.3f} s")
     print(out[-1], flush=True)
-open(ROOT / "docs/comparaison_pilotes.txt", "w").write("\n".join(out) + "\n")
+open(ROOT / "docs" / __import__("os").environ.get("OUTTXT", "comparaison_pilotes.txt"), "w").write("\n".join(out) + "\n")

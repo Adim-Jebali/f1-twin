@@ -97,6 +97,20 @@ def main():
         v = yaml.safe_load(open(ROOT / "src/f1_control/config/controller_mpc.yaml"))["controller"]["ros__parameters"]["modes"][mode]
         env.lib.f1g_set_mpc.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
         env.lib.f1g_set_mpc(env.h, (C.c_double * 11)(*v))
+    if os.environ.get("RAND"):   # randomisation de domaine : un véhicule différent par épisode de collecte
+        env.lib.f1g_perturb.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
+        drng = np.random.default_rng(1234); reset0 = env.reset
+
+        def reset_rand(*a, **k):
+            if "seed" in k:
+                w, th = drng.uniform(0, 6), drng.uniform(0, 2 * np.pi)
+                p = (drng.uniform(0.90, 1.03), drng.uniform(1.0, 1.04), drng.uniform(0.97, 1.05),
+                     drng.uniform(0.95, 1.05), w * np.cos(th), w * np.sin(th))
+            else:
+                p = (1, 1, 1, 1, 0, 0)   # évaluation en boucle fermée : voiture nominale
+            env.lib.f1g_perturb(env.h, (C.c_double * 6)(*p))
+            return reset0(*a, **k)
+        env.reset = reset_rand
     t0 = time.time()
     O, A = collect(env, a.episodes, a.steps, a.sigma, rng)
     print(f"démonstrations MPC (DART σ={a.sigma}) : {len(O)} paires en {time.time() - t0:.0f} s")

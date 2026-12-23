@@ -687,3 +687,11 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - le MPCC tient la piste (|ey| ≤ 4,6 m), mais il est **0,3 à 1,2 s plus lent** que le MPC robuste réglé, sans gain de robustesse ;
   - 260-280 ms par résolution en Python, contre 50 ms pour le temps réel.
 - **Pas de portage C++** (règle : seulement s'il fait mieux). Pistes : acados SQP-RTI, horizon plus long avec un pas variable, poids de progression.
+
+## 47. Imitation avec randomisation de domaine (RAND=1 dans train_bc.py ; models/policy_bc_dr.onnx ; docs/comparaison_imitation_dr.txt)
+- Un véhicule tiré au hasard par épisode de collecte et de DAgger : mu 0,90-1,03, masse +0-4 %, CdA ±, ClA ±5 %, vent ≤ 6 m/s. Expert : MPC robuste.
+- Mêmes 40 tirages (graine 7) que §43 :
+  - imitation nominale : 80,03 s, 18/40 ;
+  - **imitation randomisée : 80,31 s, 25/40, médiane 80,46 s** ;
+  - MPC robuste : 80,23 s, 29/40 ; MPC sûr : 81,82 s, 38/40.
+- La randomisation gagne +7 tours finis et coûte 0,28 s. L'IA reste un peu moins robuste que son expert, car elle ne fait qu'imiter un MPC qui ne connaît pas non plus le véhicule.

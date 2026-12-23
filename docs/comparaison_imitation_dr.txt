@@ -1,0 +1,1 @@
+imitation   nominal 80.310 s | Monte-Carlo : 25/40 tours finis, médiane 80.460 s
