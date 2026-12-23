@@ -149,6 +149,33 @@ Command Mpc::compute(const VehicleSnapshot & s, double dt)
     grip_adapt_ += dt * (ex > 0.0 ? -p_.slip_k_down * ex : p_.slip_k_up);
     grip_adapt_ = std::clamp(grip_adapt_, p_.slip_floor, 1.0);
   }
+  if (p_.mu_est) {
+    // force latérale mesurée (repère véhicule) contre le modèle à adhérence unitaire : Fy = mu * phi
+    if (have_prev_ && dt > 0.0) {
+      const double ay = (s.vy - prev_.vy) / dt + s.vx * s.r;
+      const double ax = (s.vx - prev_.vx) / dt - s.vy * s.r;
+      const double vxs = std::max(s.vx, 5.0), L = p_.lf + p_.lr, g0 = 9.81;
+      const double aero = 0.5 * p_.rho_air * p_.cla * (s.vx * s.vx + s.vy * s.vy);
+      const double fzf = p_.mass * g0 * p_.lr / L + p_.balance_front * aero;
+      const double fzr = p_.mass * g0 * p_.lf / L + (1.0 - p_.balance_front) * aero;
+      auto pac = [this](double a) {
+          const double ba = p_.pac_b * a;
+          return std::sin(p_.pac_c * std::atan(ba - 0.2 * (ba - std::atan(ba))));
+        };
+      const double af = s.delta - std::atan2(s.vy + p_.lf * s.r, vxs), ar = -std::atan2(s.vy - p_.lr * s.r, vxs);
+      const double phi = fzf * pac(af) * std::cos(s.delta) + fzr * pac(ar);
+      // seulement en appui latéral franc et sans gros effort longitudinal (l'ellipse biaiserait l'estimation)
+      if (std::abs(ay) > p_.mu_est_min_ay && std::abs(ax) < 8.0 && std::abs(phi) > 1e3) {
+        rls_num_ = p_.mu_est_forget * rls_num_ + p_.mass * ay * phi;
+        rls_den_ = p_.mu_est_forget * rls_den_ + phi * phi;
+        if (rls_den_ > 0.0) {
+          const double mu_hat = rls_num_ / rls_den_;
+          grip_adapt_ = std::clamp(mu_hat / p_.mu, p_.mu_est_floor, p_.mu_est_ceil);
+        }
+      }
+    }
+    prev_ = s; have_prev_ = true;
+  }
   const double zs = std::min(zone(ref.s), zone(r0.s)) * std::sqrt(grip_adapt_);
   cmd.v_ref = p_.speed_scale * zs * std::min(ref.v, r0.v);
   const double err = cmd.v_ref - s.vx;

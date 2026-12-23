@@ -704,3 +704,24 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
 - Le QSS (−0,37 s) surestimait le gain : il ignore la dynamique de lacet et l'adhérence combinée. Avec le modèle complet, la perte d'appui coûte plus en virage rapide que la traînée gagnée en ligne droite.
 - Réserve : NLP non convexe, un optimum local reste possible. Non relancé.
 - **Réglage actuel conservé.**
+
+## 49. Hybride MPC + adhérence apprise en ligne (mode `mpc_hybrid`)
+- Mpc::compute, si `mu_est` : moindres carrés récursifs (oubli 0,995) sur la force latérale mesurée.
+  - Fy = m·(v̇y + vx·r) = mu·φ, avec φ = Fz,f·Pac(αf)·cos δ + Fz,r·Pac(αr).
+  - Mise à jour seulement si |ay| > 12 m/s² et |ax| < 8 m/s².
+  - mu_estimé/mu_modèle borné à [0,85 ; 1,02] → vitesse visée × sqrt(ratio).
+- Gym : f1g_set_adapt(h, [actif, oubli, plancher, plafond]), f1g_mu_ratio(h).
+- **Mêmes 40 tirages (graine 7), docs/comparaison_hybride.txt :**
+
+| Pilote | Nominal | Tours finis | Médiane |
+|---|---|---|---|
+| MPC robuste | 80,23 s | 29/40 | 80,43 s |
+| **MPC robuste + mu appris (hybride)** | **80,43 s** | **37/40** | **81,13 s** |
+| MPC sûr | 81,82 s | 38/40 | 81,99 s |
+| MPC sûr + mu appris | 82,10 s | 40/40 | 83,02 s |
+| MPC qualif + mu appris | 78,42 s | 8/40 | — |
+| Imitation randomisée | 80,31 s | 25/40 | 80,46 s |
+
+- L'hybride a presque la fiabilité du profil sûr (37 contre 38/40) tout en restant 0,9 s plus rapide en médiane. C'est **le meilleur compromis**.
+- Contrôleur : mode `mpc_hybrid` (profil robuste + mu_est), ajouté automatiquement à driving_modes_available ; topic `controller/mu_ratio` (Float64, 10 Hz).
+- **En direct (sim exacte) : passage robuste → hybride ; 1:20,439 et 1:20,499, 0 sortie, mu_ratio 0,991.**

@@ -93,6 +93,9 @@ public:
         const auto v = declare_parameter("modes." + std::string(name), std::vector<double>{});
         if (v.size() == 11) {profiles_[name] = v; available_.push_back(name);}
       }
+      // hybride : profil robuste + adhérence estimée en ligne (la vitesse visée suit l'adhérence mesurée)
+      if (profiles_.count("mpc_robust")) {profiles_["mpc_hybrid"] = profiles_["mpc_robust"]; available_.push_back("mpc_hybrid");}
+      mu_pub_ = create_publisher<std_msgs::msg::Float64>("controller/mu_ratio", 10);
 #ifdef F1_HAS_POLICY
       policy_onnx_ = declare_parameter("modes.imitation_onnx", std::string(""));
       if (!policy_onnx_.empty()) {available_.push_back("imitation");}
@@ -255,8 +258,14 @@ private:
       MpcParams m = base_;
       m.friction_margin = v[0]; m.q_ey = v[1]; m.accel_gain = v[2]; m.brake_preview = v[3]; m.stiffness_scale = v[4];
       for (int k = 0; k < 6; ++k) {m.zone_scale[k] = v[5 + k];}
+      m.mu_est = (name == "mpc_hybrid");
       auto mpc = std::make_shared<Mpc>(*line_, m);
-      compute_ = [mpc](const VehicleSnapshot & s, double dt) {return mpc->compute(s, dt);};
+      auto pub = mu_pub_; auto n = std::make_shared<int>(0);
+      compute_ = [mpc, pub, n](const VehicleSnapshot & s, double dt) {
+          const auto c = mpc->compute(s, dt);
+          if (pub && ++*n % 10 == 0) {std_msgs::msg::Float64 f; f.data = mpc->mu_ratio(); pub->publish(f);}
+          return c;
+        };
 #ifdef F1_HAS_POLICY
     } else if (name == "imitation") {
       auto pol = std::make_shared<Policy>(*line_, policy_onnx_, base_.max_steer_rate);
@@ -278,6 +287,7 @@ private:
   std::string active_mode_, policy_onnx_;
   std::optional<std::string> pending_mode_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr mode_pub_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr mu_pub_;
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_cb_;
   bool use_ekf_{false}, have_ekf_{false};
   rclcpp::Subscription<geometry_msgs::msg::Vector3Stamped>::SharedPtr frenet_sub_;

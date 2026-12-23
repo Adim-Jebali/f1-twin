@@ -33,6 +33,10 @@ struct MpcParams
   // gouverneur d'adhérence : si la dérive |beta| dépasse slip_beta_max, la vitesse visée baisse (adhérence
   // supposée plus faible), puis remonte lentement ; 0 = désactivé
   double slip_beta_max{0.0}, slip_k_down{4.0}, slip_k_up{0.02}, slip_floor{0.85};
+  // estimation d'adhérence en ligne (moindres carrés récursifs sur la force latérale mesurée) : hybride
+  // modèle + apprentissage ; la vitesse visée suit sqrt(mu_estimé / mu_modèle), bornée à [mu_est_floor, mu_est_ceil]
+  bool mu_est{false};
+  double mu_est_forget{0.995}, mu_est_floor{0.85}, mu_est_ceil{1.02}, mu_est_min_ay{12.0};
   double friction_margin{0.93};  // part de l'adhérence latérale au-delà de laquelle la traction est coupée
   double stiffness_scale{0.8};  // marge sur les rigidités (saturation des pneus en limite)
   double q_ey{3.0}, q_epsi{20.0}, q_r{10.0}, r_u{0.5}, r_delta{5.0}, q_ey_terminal{10.0};
@@ -48,7 +52,8 @@ class Mpc
 public:
   Mpc(Raceline line, MpcParams p);
   Command compute(const VehicleSnapshot & s, double dt);
-  void reset() {integral_ = 0.0; hint_ = -1; u_warm_.setZero(); y_warm_.setZero();}
+  void reset() {integral_ = 0.0; hint_ = -1; u_warm_.setZero(); y_warm_.setZero(); have_prev_ = false;}
+  double mu_ratio() const {return grip_adapt_;}
   double last_ey() const {return ey_;}
   int last_iters() const {return iters_;}
 
@@ -56,6 +61,9 @@ private:
   Raceline line_;
   MpcParams p_;
   double grip_adapt_{1.0};
+  double rls_num_{0.0}, rls_den_{0.0};
+  bool have_prev_{false};
+  VehicleSnapshot prev_{};
   double integral_{0.0}, ey_{0.0};
   long hint_{-1};
   int iters_{0};
