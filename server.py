@@ -33,8 +33,8 @@ from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import GetParameters, ListParameters, SetParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
-from sensor_msgs.msg import Image
-from std_msgs.msg import Float64, String
+from sensor_msgs.msg import Image, PointCloud2
+from std_msgs.msg import Float64, Float64MultiArray, String
 
 HERE = Path(__file__).resolve().parent
 WS = Path(os.environ.get("F1_WS", Path.home() / "f1_twin_ws"))
@@ -57,6 +57,9 @@ VEH_KEYS = ["vehicle.mass", "vehicle.iz", "vehicle.lf", "vehicle.lr", "vehicle.h
             "powertrain.c_roll", "powertrain.brake_scale", "tyre.traction_scale", "tyre.mu", "tyre.B", "tyre.C",
             "tyre.E"]
 N_PRED, PRED_DT = 15, 0.1
+LIDAR_X, LIDAR_Z = -0.25, 1.25          # montage du LiDAR (SensorSuite.cs, lidar_mapper.yaml)
+LIDAR_MAX = 12000                       # points envoyés au navigateur par balayage
+MAP_PCD = WS / "data/monza_lidar_map.pcd"
 
 # Interrupteur GPS : paramètre booléen dynamique de l'EKF (relu à chaque mesure GNSS).
 GPS_NODE, GPS_PARAM = "ekf_localization", "use_gnss"
@@ -120,6 +123,43 @@ class Reference:
             corners=[dict(name=n, s=s, x=float(t["x"][xi(s)]), y=float(t["y"][xi(s)]),
                           nx=float(self.nx[xi(s)]), ny=float(self.ny[xi(s)])) for n, s in CORNERS],
             seg=[dict(name=n, color="rgb(%d,%d,%d)" % c) for n, c in zip(SEG_NAMES, SEG_COLORS)])
+
+
+def cloud_map(ref):
+    """Carte LiDAR (PCD) -> tuiles de 64 m : [taille de l'en-tête][en-tête JSON][points de 8 octets].
+    Point : x, y, z en cm (int16, relatifs au centre de la tuile), hauteur (uint8), sur la piste (uint8).
+    Points mélangés dans chaque tuile : en dessiner les premiers donne une version allégée fidèle."""
+    out = REC / "carte3d.bin"
+    if not MAP_PCD.exists():
+        return None
+    if out.exists() and out.stat().st_mtime > MAP_PCD.stat().st_mtime:
+        return out
+    from scipy.spatial import cKDTree
+    raw = MAP_PCD.read_bytes()
+    p = np.frombuffer(raw[raw.index(b"DATA binary\n") + 12:], np.float32).reshape(-1, 4)[:, :3]
+    p = p[np.random.default_rng(0).permutation(len(p))]
+    t = ref.track
+    d, i = cKDTree(np.c_[t["x"], t["y"]]).query(p[:, :2], distance_upper_bound=12)
+    i = np.minimum(i, len(t["x"]) - 1)
+    side = (p[:, 0] - t["x"][i]) * ref.nx[i] + (p[:, 1] - t["y"][i]) * ref.ny[i]
+    on = np.isfinite(d) & (p[:, 2] < 0.3) & (side < t["w_left"][i]) & (side > -t["w_right"][i])
+    k = np.floor(p[:, :2] / 64).astype(np.int32)
+    order = np.lexsort((k[:, 1], k[:, 0]))
+    p, k, on = p[order], k[order], on[order]
+    cut = np.r_[0, np.flatnonzero(np.any(np.diff(k, axis=0), axis=1)) + 1, len(p)]
+    a = np.zeros(len(p), np.dtype([("q", "<i2", 3), ("h", "u1"), ("on", "u1")]))
+    a["q"][:, :2] = np.round((p[:, :2] - (k * 64 + 32)) * 100)
+    a["q"][:, 2] = np.round(p[:, 2] * 100)
+    a["h"] = np.clip(p[:, 2] * 25, 0, 255)
+    a["on"] = on * 255
+    head = dict(n=len(p), date=time.strftime("%d/%m/%Y", time.localtime(MAP_PCD.stat().st_mtime)),
+                tiles=[[int(k[s][0]) * 64 + 32, int(k[s][1]) * 64 + 32, int(s), int(e - s)] for s, e in zip(cut, cut[1:])])
+    h = json.dumps(head).encode()
+    h += b" " * (-len(h) % 8)
+    tmp = REC / "carte3d.tmp"
+    tmp.write_bytes(len(h).to_bytes(8, "little") + h + a.tobytes())
+    tmp.replace(out)
+    return out
 
 
 class Laps:
@@ -253,6 +293,7 @@ class Twin:
         self.rec, self.lap_saved = [], None
         self.cam_on, self.cam_subs = False, []
         self.cam = {}
+        self.lidar_subs, self.scan, self.scan_info, self.icp = [], None, None, None
         self.vision = dict(ms=None, acc=None, share=None, wall=0.0)
         n, q = self.node, qos_profile_sensor_data
         n.create_subscription(VehicleState, "vehicle_state", self.on_state, q)
@@ -301,7 +342,7 @@ class Twin:
         t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
         with self.lock:
             self.state, self.state_wall = (t, m), time.time()
-            self.hist.append((t, m.x, m.y))
+            self.hist.append((t, m.x, m.y, m.psi))
             self.check_forecast(t, m)
 
     def on_frenet(self, m):
@@ -539,6 +580,46 @@ class Twin:
         old = self.vision["ms"]
         self.vision["ms"] = m.data if old is None else 0.9 * old + 0.1 * m.data
 
+    # ---- LiDAR (abonnement seulement si quelqu'un regarde)
+    def set_lidar(self, on):
+        if on == bool(self.lidar_subs):
+            return
+        if on:
+            q = QoSProfile(depth=1, reliability=qos_profile_sensor_data.reliability)
+            self.lidar_subs = [self.node.create_subscription(PointCloud2, "sensors/lidar/points", self.on_scan, q),
+                               self.node.create_subscription(Float64MultiArray, "localization/lidar_diag", self.on_icp, q)]
+        else:
+            for s in self.lidar_subs:
+                self.node.destroy_subscription(s)
+            self.lidar_subs, self.scan, self.scan_info, self.icp = [], None, None, None
+
+    def on_icp(self, m):
+        if len(m.data) >= 8:      # [v, err, err_apriori, rmse, inliers, ms, ok, n]
+            self.icp = (time.time(), dict(rmse=rnd(m.data[3]), ok=m.data[6] > 0.5))
+
+    def on_scan(self, m):
+        """Balayage (repère LiDAR) placé dans le repère de la piste avec la position exacte à son horodatage."""
+        now, t = time.time(), m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        with self.lock:
+            h = [a for a in self.hist if abs(a[0] - t) < 0.03]
+        if not h or m.point_step != 16:
+            return
+        tp, x, y, psi = min(h, key=lambda a: abs(a[0] - t))
+        p = np.frombuffer(m.data, np.float32).reshape(-1, 4)
+        total = len(p)
+        p = p[::max(1, math.ceil(total / LIDAR_MAX))]
+        c, s = math.cos(psi), math.sin(psi)
+        a = np.zeros(len(p), np.dtype([("q", "<i2", 3), ("h", "u1"), ("on", "u1")]))
+        px = p[:, 0] + LIDAR_X
+        a["q"][:, 0] = np.round((c * px - s * p[:, 1]) * 100)
+        a["q"][:, 1] = np.round((s * px + c * p[:, 1]) * 100)
+        a["q"][:, 2] = np.round((p[:, 2] + LIDAR_Z) * 100)
+        a["h"] = np.clip((p[:, 2] + LIDAR_Z) * 25, 0, 255)
+        old = self.scan_info
+        gap = None if not old else now - old["wall"] if not old["gap"] else 0.85 * old["gap"] + 0.15 * (now - old["wall"])
+        self.scan_info = dict(wall=now, n=total, shown=len(p), gap=gap)
+        self.scan = (now, np.array([x, y], "<f8").tobytes() + a.tobytes())
+
     # ---- sortie vers le navigateur
     def frame(self):
         now = time.time()
@@ -628,7 +709,7 @@ class Socket(tornado.websocket.WebSocketHandler):
 
     def initialize(self, twin, unet):
         self.twin, self.unet = twin, unet
-        self.want_cam, self.sent = False, {}
+        self.want_cam, self.want_lidar, self.sent = False, False, {}
 
     def open(self):
         self.peers.add(self)
@@ -644,6 +725,8 @@ class Socket(tornado.websocket.WebSocketHandler):
             return
         if isinstance(d, dict) and "cam" in d:
             self.want_cam = bool(d["cam"])
+        if isinstance(d, dict) and "lidar" in d:
+            self.want_lidar = bool(d["lidar"])
         if isinstance(d, dict) and "unet" in d:
             self.unet.set(bool(d["unet"]))
         if isinstance(d, dict) and isinstance(d.get("gps"), bool):
@@ -655,6 +738,7 @@ class Socket(tornado.websocket.WebSocketHandler):
     def sync(self):
         on = any(p.want_cam for p in self.peers)
         self.twin.set_camera(on)
+        self.twin.set_lidar(any(p.want_lidar for p in self.peers))
         if not on:
             self.unet.set(False)
 
@@ -670,6 +754,21 @@ class Reference_(tornado.web.RequestHandler):
 
     def get(self):
         self.write(self.ref.static())
+
+
+class Cloud(tornado.web.RequestHandler):
+    def initialize(self, ref):
+        self.ref = ref
+
+    async def get(self):
+        p = await tornado.ioloop.IOLoop.current().run_in_executor(None, cloud_map, self.ref)
+        if p is None:
+            raise tornado.web.HTTPError(404)
+        self.set_header("Content-Type", "application/octet-stream")
+        with open(p, "rb") as f:
+            while chunk := f.read(1 << 20):
+                self.write(chunk)
+                await self.flush()
 
 
 class Replay(tornado.web.RequestHandler):
@@ -711,7 +810,7 @@ def main():
     twin, unet = Twin(ref, Predictor()), UNet()
     app = tornado.web.Application([
         (r"/ws", Socket, dict(twin=twin, unet=unet)), (r"/api/reference", Reference_, dict(ref=ref)),
-        (r"/api/replay", Replay),
+        (r"/api/replay", Replay), (r"/api/carte3d", Cloud, dict(ref=ref)),
         (r"/(.*)", Static, dict(path=str(HERE / "web"), default_filename="index.html"))])
     app.listen(a.port, address="127.0.0.1")
     tick = [0]
@@ -726,10 +825,21 @@ def main():
             on = time.time() - v["wall"] < 2
             f = {**f, "vision": dict(running=unet.running() or on, ms=rnd(v["ms"], 1) if on else None,
                                      acc=rnd(v["acc"], 4) if on else None, share=v["share"] if on else None)}
+        if twin.lidar_subs and tick[0] % 5 == 0:
+            i, now = twin.scan_info, time.time()
+            on = i and now - i["wall"] < 1.5
+            f = {**f, "lidar": dict(on=bool(on), n=i["n"] if on else 0, shown=i["shown"] if on else 0,
+                                    hz=rnd(1 / i["gap"], 1) if on and i["gap"] else None,
+                                    age=rnd(now - i["wall"], 1) if i else None,
+                                    icp=twin.icp[1] if twin.icp and now - twin.icp[0] < 1 else None)}
         msg = json.dumps(f, separators=(",", ":"))
         for p in list(Socket.peers):
             try:
                 p.write_message(msg)
+                sc = twin.scan
+                if p.want_lidar and sc and p.sent.get(3) != sc[0]:
+                    p.sent[3] = sc[0]
+                    p.write_message(bytes([3]) + bytes(7) + sc[1], binary=True)
                 if p.want_cam:
                     for k, (w, b) in list(twin.cam.items()):
                         if p.sent.get(k) != w:

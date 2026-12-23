@@ -176,7 +176,7 @@ function status() {
   const e = $('status'), rep = !!replay; e.className = 'pill ' + (rep ? 'rep' : live && live.live ? 'live' : 'off');
   e.lastElementChild.textContent = rep ? 'Rejeu du ' + replay.meta.date : live ? live.live ? 'En direct' : 'Jumeau arrêté' : 'Dashboard déconnecté';
   $('replayBtn').textContent = rep ? 'Revenir au direct' : 'Rejouer le dernier tour'; document.querySelector('.stage').classList.toggle('replay', rep); $('scrub').hidden = !rep;
-  const off = !rep && !(live && live.live) && view !== 'cam'; $('empty').hidden = !off;
+  const off = !rep && !(live && live.live) && view !== 'cam' && view !== 'cloud'; $('empty').hidden = !off;
   if (off) { set('emptyT', live ? "Le jumeau n'envoie pas de données" : 'Le serveur du dashboard ne répond pas'); set('emptyP', live ? "L'affichage reprend tout seul dès que le simulateur est relancé." : 'Relance ./lancer.sh, la page se reconnecte toute seule.'); $('emptyB').hidden = !live; }
 }
 let urls = {};
@@ -184,14 +184,14 @@ function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`); ws.binaryType = 'blob';
   ws.onopen = () => sendCam();
   ws.onmessage = async e => {
-    if (typeof e.data !== 'string') { const k = new Uint8Array(await e.data.slice(0, 1).arrayBuffer())[0], u = URL.createObjectURL(e.data.slice(1, e.data.size, k === 1 ? 'image/jpeg' : 'image/png')), im = $('img' + k); if (!im) return; const old = urls[k]; urls[k] = u; im.onload = () => old && URL.revokeObjectURL(old); im.src = u; return; }
-    const f = JSON.parse(e.data); const was = live && live.live; live = f; if (f.vision) { vision = f.vision; drawVision(); }
+    if (typeof e.data !== 'string') { const k = new Uint8Array(await e.data.slice(0, 1).arrayBuffer())[0]; if (k === 3) { if (cloud && !replay) cloud.scan(await e.data.arrayBuffer()); return; } const u = URL.createObjectURL(e.data.slice(1, e.data.size, k === 1 ? 'image/jpeg' : 'image/png')), im = $('img' + k); if (!im) return; const old = urls[k]; urls[k] = u; im.onload = () => old && URL.revokeObjectURL(old); im.src = u; return; }
+    const f = JSON.parse(e.data); const was = live && live.live; live = f; if (f.lidar) lidar = f.lidar; if (f.vision) { vision = f.vision; drawVision(); }
     if (!replay) { if (f.cfg) { cfg = f.cfg; texts2(); } if (f.live) push(f); }
     if (was !== f.live) status();
   };
   ws.onclose = () => { live = null; status(); setTimeout(connect, 1500); };
 }
-const sendCam = () => ws && ws.readyState === 1 && ws.send(JSON.stringify({cam: view === 'cam' && !document.hidden}));
+const sendCam = () => ws && ws.readyState === 1 && ws.send(JSON.stringify({cam: view === 'cam' && !document.hidden, lidar: view === 'cloud' && !document.hidden}));
 document.addEventListener('visibilitychange', sendCam);
 function drawVision() {
   const v = vision; $('unet').textContent = v.running ? 'Arrêter le U-Net' : 'Lancer le U-Net';
@@ -219,13 +219,25 @@ $('replayBtn').onclick = () => replay ? stopReplay() : startReplay(); $('emptyB'
 $('play').onclick = () => { replay.play = !replay.play; $('play').textContent = replay.play ? 'Pause' : 'Lecture'; };
 $('pos').oninput = e => seek(+e.target.value);
 $('pause').onclick = () => { frozen = frozen ? null : hist.slice(); $('pause').textContent = frozen ? 'Reprendre' : 'Figer'; };
-document.querySelectorAll('#views button').forEach(b => b.onclick = () => { view = b.dataset.view; document.querySelectorAll('#views button').forEach(o => o.setAttribute('aria-selected', o === b)); document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view)); sendCam(); status(); });
+document.querySelectorAll('#views button').forEach(b => b.onclick = () => { view = b.dataset.view; document.querySelectorAll('#views button').forEach(o => o.setAttribute('aria-selected', o === b)); document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view)); if (view === 'cloud') cloudT = performance.now(); sendCam(); status(); });
 
-let car = null, lastDraw = 0;
+let car = null, lastDraw = 0, cloud = null, lidar = null, cloudT = 0;
+$('cloudV').onclick = e => { const m = e.target.dataset.m; if (!m || !cloud) return; cloud.view(m); document.querySelectorAll('#cloudV button').forEach(b => b.setAttribute('aria-pressed', b === e.target)); };
+$('cScan').onchange = e => cloud && (cloud.show.scan = e.target.checked); $('cMap').onchange = e => cloud && (cloud.show.map = e.target.checked);
+function drawCloud() {
+  if (!cloud) { cloud = Cloud3D($('cloud')); if (!cloud) return; cloud.load(); }
+  const ok = F && (replay || live && live.live); cloud.draw(ok ? F : null, F ? now() : null);
+  const on = !replay && live && lidar && lidar.on, m = cloud.info;
+  set('scanT', on ? `${nf(lidar.n)} points, ${nf(lidar.hz, 1)} fois par seconde` + (lidar.icp ? `, recalage ${lidar.icp.ok ? 'à ' + nf(lidar.icp.rmse * 100) + ' cm' : 'rejeté'}` : '') : 'aucun point reçu');
+  set('mapT', m ? `${nf(m.n / 1e6, 1)} million de points, faite le ${m.date}` : cloud.state === 'absente' ? 'introuvable' : 'chargement');
+  const wait = !replay && live && live.live && performance.now() - cloudT < 3000;
+  const msg = on || wait ? '' : replay ? "Le rejeu ne contient pas les balayages : seule la carte enregistrée s'affiche." : !live ? 'Le serveur du dashboard ne répond pas.' : !live.live ? "Le jumeau est arrêté : seule la carte enregistrée s'affiche." : lidar && lidar.age != null && lidar.age < 20 ? `Unity n'envoie presque plus de balayages (dernier il y a ${nf(lidar.age, 0)} s). Si sa fenêtre est réduite, rouvrez-la.` : "Le LiDAR n'envoie rien : Unity n'est pas lancé ou n'est pas connecté."; set('noLidar', msg); $('noLidar').hidden = !msg;
+}
 function loop(t) {
   requestAnimationFrame(loop); if (t - lastDraw < 30) return; lastDraw = t;
   if (replay) stepReplay();
   if (view === 'map') { drawMap(); drawNear(); }
+  if (view === 'cloud') drawCloud();
   if (view === 'car') { car = car || Car3D($('car')); const p = F ? car.draw(F) : car.draw({delta: 0, v: 0, thr: 0}); for (const [id, q, l, v] of [['hudF', p.front, 'Charge avant', F && F.fzf], ['hudR', p.rear, 'Charge arrière', F && F.fzr]]) { const e = $(id); e.hidden = v == null; if (v != null) { e.style.left = q[0] + 'px'; e.style.top = q[1] + 'px'; e.innerHTML = `${l}<b>${nf(v / 1000, 1)} kN</b>`; } } }
   drawTrace(); drawGG(); texts();
 }

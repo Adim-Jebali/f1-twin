@@ -1,10 +1,12 @@
 'use strict';
 // Voiture 3D en WebGL pur (aucune bibliothèque) : mêmes sections que unity/.../F1CarBuilder.cs du projet.
 // Repère véhicule ROS : x avant, y gauche, z haut.
-function Car3D(cv) {
-  const gl = cv.getContext('webgl', {antialias: true, alpha: true, premultipliedAlpha: false});
-  if (!gl) return {draw: () => ({front: [0, 0], rear: [0, 0]})};
-  const V = [], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const n = Math.hypot(...a) || 1; return a.map(v => v / n); };
+const V3 = {sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm: a => { const n = Math.hypot(...a) || 1; return a.map(v => v / n); }};
+const m4 = (a, b) => { const o = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; };
+let carCache = null;
+function carMesh() {   // x, y, z, normale, couleur (4) ; parties : body, lamp, wf, wr, floor
+  if (carCache) return carCache;
+  const V = [], {sub, cross, norm} = V3;
   const vert = (p, n, c) => V.push(...p, ...n, ...c), tri = (a, b, c, col, n) => { n = n || norm(cross(sub(b, a), sub(c, a))); vert(a, n, col); vert(b, n, col); vert(c, n, col); };
   const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
   const BODY = [.10, .15, .30, .8], RED = [.85, .12, .10, .7], CARB = [.085, .09, .10, .35], TYRE = [.05, .05, .055, .08], RIM = [.32, .33, .36, .7], STR = [.95, .78, .10, .2], WH = [.93, .94, .96, .8], VIS = [.03, .03, .05, 1], METAL = [.3, .31, .33, .6];
@@ -39,6 +41,12 @@ function Car3D(cv) {
   function wheel(w) { const R = .36, K = 40; for (let j = 0; j < K; j++) { const a = [j, j + 1].map(q => 2 * Math.PI * q / K).map(t => [Math.cos(t), 0, Math.sin(t)]), P = (n, y, r) => [n[0] * r, y, n[2] * r]; const [m, n] = a; for (const [p, q, nn] of [[P(m, -w / 2, R), 0, m], [P(m, w / 2, R), 0, m], [P(n, w / 2, R), 0, n], [P(m, -w / 2, R), 0, m], [P(n, w / 2, R), 0, n], [P(n, -w / 2, R), 0, n]]) vert(p, nn, TYRE); for (const s of [1, -1]) { const y = s * w / 2, N = [0, s, 0]; const ringq = (r0, r1, yy, c) => { tri(P(m, yy, r0), P(m, yy, r1), P(n, yy, r1), c, N); tri(P(m, yy, r0), P(n, yy, r1), P(n, yy, r0), c, N); }; ringq(.24, R, y, TYRE); ringq(.285, .305, y * 1.004, STR); ringq(0, .24, y * .86, (j >> 1) % 2 ? RIM : CARB); ringq(0, .05, y * .9, RED); } } }
   part('wf', () => wheel(.305)); part('wr', () => wheel(.405));
   part('floor', () => { const a = 14; quad([-a, -a, 0], [a, -a, 0], [a, a, 0], [-a, a, 0], [0, 0, 0, -1]); });
+  return carCache = {V: new Float32Array(V), parts};
+}
+function Car3D(cv) {
+  const gl = cv.getContext('webgl', {antialias: true, alpha: true, premultipliedAlpha: false});
+  if (!gl) return {draw: () => ({front: [0, 0], rear: [0, 0]})};
+  const {V, parts} = carMesh(), {sub, cross, norm} = V3;
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; }, pr = gl.createProgram();
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n;attribute vec4 c;uniform mat4 vp,m;varying vec3 P,N;varying vec4 K;void main(){vec4 w=m*vec4(p,1.);P=w.xyz;N=mat3(m)*n;K=c;gl_Position=vp*w;}'));
   gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision highp float;varying vec3 P,N;varying vec4 K;uniform vec3 eye;uniform float off,glow;
@@ -46,7 +54,7 @@ function Car3D(cv) {
   void main(){if(K.a<-.5){float r=length(P.xy);float g=max(ln(P.x+off,.012),ln(P.y,.012));vec2 q=vec2(max(abs(P.x-.45)-2.3,0.)/.75,max(abs(P.y)-.55,0.)/.6);float s=1.-smoothstep(0.,1.,length(q));float f=1.-smoothstep(3.,12.,r);gl_FragColor=vec4(mix(vec3(.36,.39,.45),vec3(0.),s),max(g*.38*(1.-s),s*.7)*f);return;}
   vec3 n=normalize(N),v=normalize(eye-P);if(dot(n,v)<0.)n=-n;vec3 l=normalize(vec3(.45,.55,.9)),l2=normalize(vec3(-.7,-.6,.35));vec3 a=mix(vec3(.16,.17,.2),vec3(.62,.67,.76),n.z*.5+.5);vec3 c=K.rgb*(a+1.25*max(dot(n,l),0.)+.4*max(dot(n,l2),0.));float sp=pow(max(dot(n,normalize(l+v)),0.),50.)+.35*pow(max(dot(n,normalize(l2+v)),0.),24.);float fr=pow(1.-max(dot(n,v),0.),3.);c+=K.a*(sp*.9+fr*vec3(.28,.33,.42));c+=K.rgb*glow;gl_FragColor=vec4(pow(c,vec3(.8)),1.);}`));
   gl.linkProgram(pr); gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, V, gl.STATIC_DRAW);
   [['p', 3, 0], ['n', 3, 12], ['c', 4, 24]].forEach(([n, s, o]) => { const l = gl.getAttribLocation(pr, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 40, o); });
   const U = n => gl.getUniformLocation(pr, n), u = {vp: U('vp'), m: U('m'), eye: U('eye'), off: U('off'), glow: U('glow')};
   const mul = (a, b) => { const o = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; };

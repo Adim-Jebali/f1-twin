@@ -11,6 +11,7 @@
   <div class="brand"><b>MONZA TWIN</b><span>F1 autonome</span></div>
   <nav id="views" role="tablist">
     <button role="tab" data-view="map" aria-selected="true">Circuit</button>
+    <button role="tab" data-view="cloud" aria-selected="false">Nuage de points</button>
     <button role="tab" data-view="car" aria-selected="false">Voiture</button>
     <button role="tab" data-view="cam" aria-selected="false">Caméra et U-Net</button>
   </nav>
@@ -51,6 +52,12 @@
         <div class="pane"><canvas id="near" aria-label="Vue rapprochée et trajectoires prévues"></canvas>
           <ul class="legend"><li><span class="key mpc"></span>MPC</li><li><span class="key ai dash"></span>IA d'imitation</li><li><span class="ring"></span>Position EKF</li></ul></div>
       </div>
+      <div id="v-cloud" class="view"><canvas id="cloud" aria-label="Nuage de points LiDAR autour de la voiture"></canvas>
+        <div class="cl top"><div class="seg" id="cloudV"><button data-m="suivi" aria-pressed="true">Derrière</button><button data-m="dessus" aria-pressed="false">Dessus</button><button data-m="circuit" aria-pressed="false">Circuit entier</button></div></div>
+        <div class="cl src"><label><input type="checkbox" id="cScan" checked><i class="dot live"></i><span>Balayage en direct<small id="scanT">–</small></span></label>
+          <label><input type="checkbox" id="cMap" checked><i class="dot map"></i><span>Carte enregistrée<small id="mapT">–</small></span></label></div>
+        <p id="noLidar" hidden></p>
+        <p class="hint">Glisser pour tourner, molette pour zoomer</p></div>
       <div id="v-car" class="view"><canvas id="car" aria-label="Voiture en 3D"></canvas>
         <div class="hud" id="hudF"></div><div class="hud" id="hudR"></div>
         <p class="hint">Glisser pour tourner, molette pour zoomer</p></div>
@@ -89,5 +96,5 @@
     </section>
   </aside>
 </main>
-<script src="car3d.js"></script><script src="app.js"></script>
+<script src="car3d.js"></script><script src="cloud3d.js"></script><script src="app.js"></script>
 </body></html>

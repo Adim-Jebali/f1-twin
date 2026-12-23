@@ -26,6 +26,15 @@ Suivi local du jumeau F1 (ROS 2) dans le navigateur : http://localhost:5180
 
 Températures et usure des pneus, carburant, rapport engagé et régime moteur ne sont pas simulés : ils ne sont donc pas affichés.
 
+## Nuage de points
+
+L'onglet « Nuage de points » superpose deux sources, chacune avec sa case à cocher :
+
+- en jaune, le balayage en direct du LiDAR d'Unity (`/sensors/lidar/points`), placé avec la position exacte de la voiture à l'horodatage du balayage. Au plus 12 000 points par balayage sont envoyés au navigateur ;
+- en gris-bleu, la carte de Monza déjà enregistrée (`data/monza_lidar_map.pcd`), convertie une seule fois en `enregistrements/carte3d.bin`.
+
+L'abonnement au LiDAR n'existe que lorsque l'onglet est affiché. Si la fenêtre d'Unity est réduite, l'éditeur tombe à moins d'un balayage par seconde (environ 6 en temps normal) et la vue le signale. Le rejeu ne contient pas les balayages.
+
 ## Mode de conduite
 
 Le sélecteur propose les modes listés par `/controller` (`driving_modes_available`). Un changement s'applique au passage de

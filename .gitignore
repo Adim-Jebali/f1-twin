@@ -2,3 +2,4 @@ core/*.so
 core/*.tmp
 enregistrements/dernier_tour*
 __pycache__/
+enregistrements/carte3d.*
