@@ -43,3 +43,7 @@ L'abonnement au LiDAR n'existe que lorsque l'onglet est affiché. Si la fenêtre
 Le sélecteur propose les modes listés par `/controller` (`driving_modes_available`). Un changement s'applique au passage de
 la ligne ; d'ici là, le mode demandé est en pointillés. Les prévisions suivent le profil du mode actif. Un mode absent de
 la liste (l'imitation, par exemple) reste grisé et s'active seul quand le contrôleur le propose.
+
+## Plans vidéo
+
+`essais/film/enregistrer.py` enregistre le flux réel du dashboard pendant que la voiture roule. `essais/film/rendre.py` le rejoue ensuite image par image dans un Firefox invisible et produit un mp4 1920x1080 à 30 images/s, avec l'interface en anglais. Le dashboard normal n'est pas modifié. Le serveur doit tourner pendant le rendu (`--dash` donne son port). Les vidéos sont dans `plans_demo/`, hors du dépôt git.
