@@ -68,6 +68,7 @@ public class TwinBootstrap : MonoBehaviour
         cam.gameObject.AddComponent<ChaseCamera>().target = car;
 
         var ros = ROSConnection.GetOrCreateInstance();  // IP/port : menu Robotics > ROS Settings (défaut 127.0.0.1:10000)
+        if (System.Environment.GetEnvironmentVariable("F1_DEMO") == "1") ros.ShowHud = false;   // démo : image sans le bandeau ROS
         ros.Subscribe<OdometryMsg>(odomTopic, OnOdom);
     }
 

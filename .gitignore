@@ -14,3 +14,4 @@ data/*.pcd
 third_party/
 models/*.npz
 data/vision/
+demo_clips/
