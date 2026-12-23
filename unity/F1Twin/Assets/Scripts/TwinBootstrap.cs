@@ -42,6 +42,7 @@ public class TwinBootstrap : MonoBehaviour
 
     void Start()
     {
+        Application.runInBackground = true;   // capteurs (LiDAR, caméra) à cadence normale même fenêtre réduite
         QualitySettings.vSyncCount = 1;
         RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.62f);
         Camera.main?.gameObject.SetActive(false);
