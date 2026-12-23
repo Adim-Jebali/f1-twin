@@ -5,6 +5,7 @@ moins une marge), au lieu de suivre une vitesse imposée comme le MPC LTV. Réso
 chaud), 20 Hz, en boucle fermée sur libf1_gym (même modèle que le jumeau). Usage : mpcc_proto.py [pert...]"""
 import ctypes as C
 import sys
+import os
 import time
 from pathlib import Path
 
@@ -26,6 +27,7 @@ mu, B, Cc, E, tsc = (P["tyre"][k] for k in ("mu", "B", "C", "E", "traction_scale
 dmax, drate = P["actuators"]["max_steer"], P["actuators"]["max_steer_rate"]
 MU_MARGIN = float(__import__("os").environ.get("MU_MARGIN", 0.95))
 mu = mu * MU_MARGIN   # marge d'adhérence du modèle de prédiction (comme l'OCP)
+AMAX = float(__import__("os").environ.get("AMAX", 0.10))
 G = 9.81; N, DT, MARGIN = 40, 0.05, 1.2
 import os; TMAX = float(os.environ.get("TMAX", 120))
 
@@ -40,6 +42,8 @@ nl, nr = tr.w_left.to_numpy()[ci] - d - MARGIN, tr.w_right.to_numpy()[ci] + d - 
 nl, nr = np.clip(nl, 0.5, 4.5), np.clip(nr, 0.5, 4.5)
 s2 = np.r_[rl.s, rl.s + Ltot]
 kap_f = ca.interpolant("k", "linear", [s2], np.r_[rl.kappa, rl.kappa])
+VT = float(__import__("os").environ.get("VT", 1.0))
+vref_f = ca.interpolant("v", "linear", [s2], np.r_[rl.v, rl.v] * VT)   # ensemble terminal : vitesse « freinable »
 nl_f = ca.interpolant("nl", "linear", [s2], np.r_[nl, nl]); nr_f = ca.interpolant("nr", "linear", [s2], np.r_[nr, nr])
 
 
@@ -76,10 +80,18 @@ for k in range(N):
     J += 2.0 * (U[0, k] / drate) ** 2 + 0.05 * X[1, k + 1] ** 2 / 25 + (0.5 * (U[1, k] - U[1, k - 1]) ** 2 if k else 0)
     opti.subject_to(opti.bounded(-nr_f(X[0, k + 1]) - S[k], X[1, k + 1], nl_f(X[0, k + 1]) + S[k]))
     opti.subject_to(S[k] >= 0)
+    # dérives bornées sous le pic de Pacejka : le MPCC ne doit pas planifier dans la zone instable (dérapage)
+    vxk, vyk, rk, dk = X[3, k + 1], X[4, k + 1], X[5, k + 1], X[6, k + 1]
+    opti.subject_to(opti.bounded(-AMAX, -ca.atan2(vyk - lr * rk, vxk), AMAX))
+    opti.subject_to(opti.bounded(-AMAX * 1.2, dk - ca.atan2(vyk + lf * rk, vxk), AMAX * 1.2))
+# horizon 2 s < distance de freinage de 340 à 80 km/h : sans contrainte terminale le problème devient infaisable
+# à l'approche des chicanes. Terminal : vitesse ≤ profil de la ligne optimale (atteignable par construction), souple.
+St = opti.variable(); opti.subject_to(St >= 0); J += 1e2 * St
+opti.subject_to(X[3, N] <= vref_f(X[0, N]) + St)
 opti.subject_to(opti.bounded(-drate, U[0, :], drate)); opti.subject_to(opti.bounded(-1, U[1, :], 1))
 opti.subject_to(opti.bounded(-dmax, X[6, :], dmax)); opti.subject_to(X[3, :] >= 10)
 opti.minimize(J)
-opti.solver("ipopt", {"expand": True, "print_time": 0, "ipopt.sb": "yes", "ipopt.print_level": 0, "ipopt.max_iter": 60, "ipopt.tol": 1e-4,
+opti.solver("ipopt", {"expand": True, "print_time": 0, "ipopt.sb": "yes", "ipopt.print_level": 0, "ipopt.max_iter": int(os.environ.get("ITER", 60)), "ipopt.tol": 1e-4,
                       "ipopt.warm_start_init_point": "yes", "ipopt.mu_init": 1e-3})
 
 
@@ -107,15 +119,25 @@ def run(pert=(1, 1, 1, 1, 0, 0), verbose=True):
         t0 = time.perf_counter()
         try:
             sol = opti.solve(); Xs, Us = sol.value(X), sol.value(U)
-        except RuntimeError:   # échec : on garde le plan précédent décalé (repli sûr), freinage léger
-            Xs, Us = np.c_[xf[:, None], Xw[:, 1:]], Uw.copy(); Us[1, 0] = min(Us[1, 0], -0.2); fails += 1
+        except RuntimeError:
+            fails += 1
+            if opti.stats()["return_status"] == "Maximum_Iterations_Exceeded":
+                Xs, Us = opti.debug.value(X), opti.debug.value(U)   # itéré sous-optimal, appliqué (esprit RTI)
+            else:   # vrai échec : plan précédent décalé, freinage léger (repli sûr)
+                Xs, Us = np.c_[xf[:, None], Xw[:, 1:]], Uw.copy(); Us[1, 0] = min(Us[1, 0], -0.2)
+            if os.environ.get("DBG"):
+                print("échec IPOPT :", opti.stats()["return_status"], flush=True)
         tsolve.append(time.perf_counter() - t0)
         Xw = np.c_[Xs[:, 1:], Xs[:, -1:]]; Uw = np.c_[Us[:, 1:], Us[:, -1:]]
         if Xs[0, 0] >= Ltot and xf[0] >= Ltot:
             Xw[0] -= Ltot
         for _ in range(5):
             _, _, done, i = env.step(np.array([Us[0, 0] / drate, Us[1, 0]], np.float32)); eymax = max(eymax, abs(i["ey"]))
+            if os.environ.get("DBG") and int(i["t"] * 100) % 100 == 0:
+                print(f"t {i['t']:.0f} s  s {i['progress']:.0f} m  v {3.6 * i['v']:.0f} km/h  ey {i['ey']:+.2f}  échecs {fails}", flush=True)
             if done or i["lap_time"] > 0 or i["t"] > TMAX:
+                if verbose:
+                    print("arrêt :", "sortie/instabilité" if done else ("tour" if i["lap_time"] > 0 else "temps max"), np.array(st[:]).round(2))
                 res = (i["lap_time"] if i["lap_time"] > 0 else None, i["progress"], eymax, np.mean(tsolve), np.max(tsolve))
                 if verbose:
                     print(f"tour {res[0]} | progression {res[1]:.0f} m | |ey| max {res[2]:.2f} m | "
