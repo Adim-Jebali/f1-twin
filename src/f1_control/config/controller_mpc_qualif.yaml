@@ -79,4 +79,5 @@ controller:
       - 0.9865
       - 0.9746
       - 0.9596
+      imitation_onnx: /home/adim/f1_twin_ws/models/policy_bc_dr.onnx   # IA entraînée sur voitures variées
     driving_mode: mpc_qualif

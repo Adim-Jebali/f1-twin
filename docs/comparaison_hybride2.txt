@@ -1,2 +1,0 @@
-mpc_qualif_adapt nominal 78.420 s | Monte-Carlo : 8/40 tours finis, médiane 78.590 s
-mpc_safe_adapt nominal 82.100 s | Monte-Carlo : 40/40 tours finis, médiane 83.015 s

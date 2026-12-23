@@ -41,7 +41,13 @@ Hors ligne (Python) : télémétrie OpenF1, calibrage, trajectoire en temps mini
 | Clonage du MPC (DART + DAgger) → réseau inféré en C++ | 82.22 s (= MPC) |
 | SAC initialisé par le clone | stable, sans gain sur le MPC (documenté) |
 | Hybride MPC + recherche de politique par zone (Optuna, 250 essais ; le gain vient de là, pas du SAC) | 1:20.6 en direct |
-| Recalage aéro/adhérence sur la trace de vitesse de VER, puis nouvelle ligne et nouveau réglage hybride | **1:18.30 en direct** |
+| Recalage aéro/adhérence sur la trace de vitesse de VER, puis nouvelle ligne et nouveau réglage hybride | **1:18.30 en direct** (profil qualif, fragile : 2/40 sous perturbations) |
+| Réglage robuste (pire cas sur 11 perturbations) | 1:20.22 en direct ; 29/40 sous perturbations |
+| Conduite sur l'état estimé par l'EKF, puis GNSS coupé en roulant (LiDAR + IMU) | 1:20.34, puis 1:20.33 sans GNSS, 0 sortie |
+| Hybride MPC + adhérence estimée en ligne (moindres carrés récursifs) | **37/40** sous perturbations, 1:20.44 en direct |
+| IA d'imitation entraînée sur des voitures variées (randomisation de domaine) | 80.31 s, 25/40 (contre 18/40 sans) |
+| MPCC (CasADi/IPOPT, modèle non linéaire) | 81.0 s, plus lent que le MPC : non intégré |
+| Optimisation du réglage (aileron, équilibre, freinage) | réglage calibré conservé (aileron −15 % : +2.4 s en OCP) |
 | Segmentation U-Net MobileNetV3 | mIoU 82 % (piste 99 %), 14 ms/image en C++ CPU |
 
 Le détail de chaque étape, avec les échecs et leurs causes, est dans [HANDOFF.md](HANDOFF.md). [docs/STATE_OF_THE_ART.md](docs/STATE_OF_THE_ART.md) situe le projet par rapport aux dépôts de référence (TUMFTM, MPCC, f1tenth_gym, learn-to-race, AWSIM).
@@ -61,11 +67,27 @@ colcon build --base-paths src && colcon test --base-paths src
 
 ### Avec Docker (partie ROS 2, sans Unity)
 
+Le Dockerfile n'a pas encore été testé (Docker n'est pas installé sur la machine de développement).
+
 ```bash
 docker build -t f1-twin .
 docker run --rm f1-twin colcon test --base-paths src     # tests
 docker run --rm -it --net=host f1-twin                    # jumeau headless ; Unity se connecte depuis l'hôte
 ```
+
+## Modes de conduite et sécurité
+
+| Mode (`driving_mode`) | Tour nominal | Tours finis sur 40 tirages | Usage |
+|---|---|---|---|
+| `mpc_qualif` | 78.23 s | 2 | tour rapide, conditions idéales |
+| `mpc_robust` (défaut) | 80.23 s | 29 | course |
+| `mpc_hybrid` | 80.43 s | 37 | course, adhérence inconnue |
+| `mpc_safe` | 81.82 s | 38 | conditions dégradées |
+| `imitation` | 80.31 s | 25 | réseau ONNX (clone du MPC) |
+
+- Changement en roulant, appliqué au passage de la ligne : `ros2 param set /controller driving_mode mpc_hybrid` (ou depuis le dashboard). Mode actif : `controller/driving_mode_active` ; adhérence estimée : `controller/mu_ratio`.
+- Conduite sur capteurs : `controller_mpc_robust_ekf.yaml` (`state_source: ekf`). GNSS et LiDAR se coupent en roulant : `ros2 param set /ekf_localization use_gnss false`.
+- Sécurité (mode EKF) : `controller/safety_state` = OK / DEGRADE (plus de recalage depuis 1 s : plus d'accélération) / ARRET (depuis 3 s : freinage jusqu'à l'arrêt). Les recalages LiDAR à plus de 3 m de l'estimation sont rejetés.
 
 ## Lancer le jumeau
 
@@ -83,7 +105,11 @@ rviz2 -d install/f1_bringup/share/f1_bringup/rviz/lidar_map.rviz
 
 ```bash
 .venv/bin/python scripts/mintime_segment.py --full --ds 6 --params data/params_margin96.yaml   # trajectoire
-.venv/bin/python scripts/train_bc.py           # clonage DAgger du MPC -> models/policy_bc.onnx
+LINE=src/f1_track/data/raceline_mintime_speedfit96.csv PARAMS=src/f1_dynamics/config/f1_monza_speedfit.yaml \
+  MODE=mpc_robust RAND=1 OUT=policy_bc_dr .venv/bin/python scripts/train_bc.py   # imitation randomisée
+.venv/bin/python scripts/compare_drivers.py    # MPC, imitation, hybride sur les mêmes 40 tirages
+.venv/bin/python scripts/robustness.py         # Monte-Carlo d'un profil
+.venv/bin/python scripts/mpcc_proto.py         # prototype MPCC
 .venv/bin/python scripts/tune_hybrid.py        # hybride MPC + recherche de politique
 .venv/bin/python scripts/final_comparison.py   # comparaison avec VER
 .venv/bin/python scripts/train_unet.py         # vision
@@ -93,7 +119,10 @@ rviz2 -d install/f1_bringup/share/f1_bringup/rviz/lidar_map.rviz
 
 - Le recalage sur la trace de vitesse est empirique : il néglige le transitoire des chicanes, et notre ligne n'est pas celle de VER. La sensibilité de l'adhérence à la charge n'est pas encore modélisée.
 - La simulation ne déforme pas les balayages LiDAR (rayons instantanés) ; la fusion EKF + LiDAR est encore moins précise que le LiDAR seul à haute vitesse.
-- YOLO11n, la vidéo de démo et la course à plusieurs voitures restent à faire.
+- Le modèle a environ 10 % d'adhérence de moins que les vraies F1 à basse vitesse (Rettifilo, Lesmo 2) ; la correction testée a été rejetée.
+- Aucun pilote ne tient à −10 % d'adhérence sauf `mpc_safe` (et sa version adaptative).
+- Le MPCC demande environ 270 ms par résolution en Python : il faudrait acados (SQP-RTI) en C++ pour le temps réel.
+- YOLO11n et la vidéo de démo restent à faire.
 
 ## Données et licences
 

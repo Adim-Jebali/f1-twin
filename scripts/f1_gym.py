@@ -7,8 +7,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / "build/f1_control/libf1_gym.so"
-RACELINE = ROOT / "src/f1_track/data/raceline_mintime.csv"
-PARAMS = ROOT / "src/f1_dynamics/config/f1_monza_mintime.yaml"
+RACELINE = ROOT / "src/f1_track/data/raceline_mintime_speedfit96.csv"
+PARAMS = ROOT / "src/f1_dynamics/config/f1_monza_speedfit.yaml"
 
 
 def vehicle_params(path=PARAMS):
