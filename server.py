@@ -66,7 +66,7 @@ GPS_NODE, GPS_PARAM = "ekf_localization", "use_gnss"
 # les réglages lus aux profils du projet, et le sélecteur reste désactivé.
 MODES = [("mpc_qualif", "MPC qualif", "controller_mpc_qualif.yaml"), ("mpc_robust", "MPC robuste", "controller_mpc_robust.yaml"),
          ("mpc_safe", "MPC sûr", "controller_mpc_sur.yaml"), ("imitation", "IA d'imitation", None),
-         ("hybrid", "Hybride MPC + RL", None)]
+         ("mpc_hybrid", "Hybride", None)]
 
 
 def rnd(x, n=3):
@@ -204,6 +204,7 @@ class Predictor:
         L.dash_create.argtypes = [C.c_char_p, D, D, C.c_char_p]
         L.dash_destroy.argtypes = [C.c_void_p]
         L.dash_has_policy.argtypes = [C.c_void_p]
+        L.dash_set_grip.argtypes = [C.c_void_p, C.c_double]
         L.dash_rollout.argtypes = [C.c_void_p, C.c_int, D, C.c_double, C.c_int, C.c_double, D, D]
         self.h = None
         self.lock = threading.Lock()
@@ -214,18 +215,21 @@ class Predictor:
             line = str(WS / "install/f1_track/share/f1_track/data" / line)
         m = [float(ctrl[k]) for k in MPC_KEYS] + [float(z) for z in ctrl["mpc.zone_scale"]]
         v = [float(veh[k]) for k in VEH_KEYS]
-        onnx = str(WS / "models/policy_bc.onnx")
+        # réseau du mode imitation s'il est configuré, sinon le plus robuste des réseaux entraînés
+        nets = [WS / "models" / f"policy_{n}.onnx" for n in ("bc_dr", "bc_robust", "bc")]
+        onnx = ctrl.get("modes.imitation_onnx") or str(next((n for n in nets if n.exists()), ""))
         h = self.lib.dash_create(line.encode(), (C.c_double * len(m))(*m), (C.c_double * len(v))(*v), onnx.encode())
         with self.lock:
             if self.h:
                 self.lib.dash_destroy(self.h)
             self.h = h
 
-    def rollout(self, which, st, dt):
+    def rollout(self, which, st, dt, grip=1.0):
         out, cmd = (C.c_double * (5 * N_PRED))(), (C.c_double * 2)()
         with self.lock:
             if not self.h:
                 return None
+            self.lib.dash_set_grip(self.h, grip)
             n = self.lib.dash_rollout(self.h, which, (C.c_double * 7)(*st), dt, N_PRED, PRED_DT, out, cmd)
         if n < N_PRED:
             return None
@@ -270,6 +274,8 @@ class Twin:
         n.create_subscription(String, "controller/driving_mode_active", lambda m: self.poll_params(),
                               QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.mode_err, self.mode_err_wall = None, 0.0
+        self.mu, self.mu_wall = None, 0.0
+        n.create_subscription(Float64, "controller/mu_ratio", self.on_mu, q)
         self.safety, self.fix_age, self.fix_wall = None, None, 0.0
         n.create_subscription(String, "controller/safety_state", lambda m: setattr(self, "safety", m.data),
                               QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -318,6 +324,14 @@ class Twin:
 
     def on_rejects(self, m):
         self.rejects, self.rejects_wall = int(m.data), time.time()
+
+    def on_mu(self, m):
+        self.mu, self.mu_wall = m.data, time.time()
+
+    def grip(self):
+        """Adhérence estimée / adhérence du modèle : n'a de sens qu'en mode hybride (sinon le contrôleur publie 1)."""
+        ok = self.ctrl.get("driving_mode_active") == "mpc_hybrid" and time.time() - self.mu_wall < 1
+        return self.mu if ok else None
 
     def on_fix_age(self, m):
         self.fix_age, self.fix_wall = m.data, time.time()
@@ -388,7 +402,8 @@ class Twin:
         le profil actif (modes.<nom>) les remplace."""
         c = dict(self.ctrl)
         active = c.get("driving_mode_active")
-        p = c.get(f"modes.{active}") if active else None
+        # l'hybride reprend le profil robuste, plus l'adhérence estimée
+        p = c.get("modes." + ("mpc_robust" if active == "mpc_hybrid" else active)) if active else None
         if p and len(p) == 11:
             c.update({"mpc.friction_margin": p[0], "mpc.q_ey": p[1], "mpc.accel_gain": p[2], "mpc.brake_preview": p[3],
                       "mpc.stiffness_scale": p[4], "mpc.zone_scale": list(p[5:])})
@@ -444,7 +459,7 @@ class Twin:
                 st = list(self.ekf[:6]) + [m.delta]
             res = {}
             for which, key in ((0, "mpc"), (1, "ai")):
-                r = self.predictor.rollout(which, st, dt)
+                r = self.predictor.rollout(which, st, dt, self.grip() or 1.0)
                 if r:
                     p, sr, thr = r
                     res[key] = dict(xy=[[rnd(a, 2), rnd(b, 2)] for a, b in p[:, :2]],
@@ -575,7 +590,7 @@ class Twin:
                     horizon=(c["mpc.horizon"] * c["mpc.dt"]) if c.get("mpc.horizon") else None,
                     margin=c.get("mpc.friction_margin"), zones=c.get("mpc.zone_scale"), setup=setup,
                     rho=v.get("aero.rho"), modes={**self.mode_view, "err": self.mode_err if now - self.mode_err_wall < 10 else None}
-                    if c and self.mode_view else None, safety=self.safety or ("OK" if "safety.stop_fix_age" in c else None), gps=dict(fix=rnd(self.fix_age, 1) if now - self.fix_wall < 1 and self.fix_age < 1e5 else None, on=self.gnss, can=self.gnss is not None,
+                    if c and self.mode_view else None, grip=rnd(self.grip(), 3), safety=self.safety or ("OK" if "safety.stop_fix_age" in c else None), gps=dict(fix=rnd(self.fix_age, 1) if now - self.fix_wall < 1 and self.fix_age < 1e5 else None, on=self.gnss, can=self.gnss is not None,
                                                       lidar=now - self.lidar_wall < 1,
                              rejects=self.rejects if now - self.rejects_wall < 1 else 0),
                      lap_topic=rnd(self.lap_topic), domain=os.environ.get("ROS_DOMAIN_ID", "0"))

@@ -17,11 +17,12 @@ Suivi local du jumeau F1 (ROS 2) dans le navigateur : http://localhost:5180
 | Position (flèche blanche), vitesse, g, charges | `/vehicle_state`, état exact du simulateur |
 | Position EKF (cercle), erreur | `/localization/odom`, `/localization/error_m` |
 | Prévision MPC, 1,5 s | recalculée ici (`core/predict.cpp`) avec le code du MPC, ses réglages lus en direct et le modèle du véhicule |
-| Prévision de l'IA d'imitation | même calcul avec `models/policy_bc.onnx` (entraînée sur l'ancienne ligne de course) |
+| Prévision de l'IA d'imitation | même calcul avec le réseau du mode imitation s'il est configuré, sinon `models/policy_bc_dr.onnx` |
 | Erreur mesurée à 1 s | position prévue une seconde plus tôt contre position réelle, moyenne des 60 dernières |
 | U-Net | nœud `f1_perception`, lancé à la demande ; comparé à la segmentation exacte d'Unity |
 | Verstappen | télémétrie Q3 2025 (`data/ver_monza_2025_q.csv`), 1:18,792 |
 | Réglages | paramètres de `/f1_dynamics` |
+| Adhérence estimée | `controller/mu_ratio`, en mode hybride seulement : une estimation du contrôleur, bornée entre 85 et 102 % de l'adhérence du modèle |
 
 Températures et usure des pneus, carburant, rapport engagé et régime moteur ne sont pas simulés : ils ne sont donc pas affichés.
 
@@ -29,4 +30,4 @@ Températures et usure des pneus, carburant, rapport engagé et régime moteur n
 
 Le sélecteur propose les modes listés par `/controller` (`driving_modes_available`). Un changement s'applique au passage de
 la ligne ; d'ici là, le mode demandé est en pointillés. Les prévisions suivent le profil du mode actif. Un mode absent de
-la liste (imitation, hybride) reste grisé et s'active seul quand le contrôleur le propose.
+la liste (l'imitation, par exemple) reste grisé et s'active seul quand le contrôleur le propose.

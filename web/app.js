@@ -145,7 +145,7 @@ function texts() {
   if (p) { if (p.mpc) { set('vMpc', nf(p.mpc.v.at(-1))); bi('bMpc', 'cMpc', p.mpc.thr); } if (p.ai) { set('vAi', nf(p.ai.v.at(-1))); bi('bAi', 'cAi', p.ai.thr); } set('gap', p.gap == null ? '–' : nf(p.gap, 2) + ' m'); set('err1', p.err1s == null ? '–' : nf(p.err1s, 2) + ' m'); }
   else ['vMpc', 'vAi', 'cMpc', 'cAi', 'gap', 'err1'].forEach(i => set(i, '–'));
 }
-const SET = {'aero.cla': ['Appui aéro (ClA)', v => nf(v, 2) + ' m²'], 'aero.cda': ['Traînée (CdA)', v => nf(v, 2) + ' m²'], 'aero.balance_front': ["Part d'appui à l'avant", v => nf(v * 100) + ' %'], 'powertrain.brake_bias_front': ['Répartition de frein avant', v => nf(v * 100) + ' %'], 'powertrain.brake_scale': ['Adhérence utile au freinage', v => nf(v * 100) + ' %'], 'powertrain.power_max': ['Puissance maximale', v => nf(v / 1000) + ' kW'], 'tyre.mu': ['Adhérence des pneus (µ)', v => nf(v, 2)], 'vehicle.mass': ['Masse', v => nf(v) + ' kg']};
+const SET = {'aero.cla': ['Appui aéro (ClA)', v => nf(v, 2) + ' m²'], 'aero.cda': ['Traînée (CdA)', v => nf(v, 2) + ' m²'], 'aero.balance_front': ["Part d'appui à l'avant", v => nf(v * 100) + ' %'], 'powertrain.brake_bias_front': ['Répartition de frein avant', v => nf(v * 100) + ' %'], 'powertrain.brake_scale': ['Adhérence au freinage', v => nf(v * 100) + ' %'], 'powertrain.power_max': ['Puissance maximale', v => nf(v / 1000) + ' kW'], 'tyre.mu': ['Adhérence des pneus (µ)', v => nf(v, 2)], 'vehicle.mass': ['Masse', v => nf(v) + ' kg']};
 function texts2() {
   if (!cfg) return; const c = cfg; let changed = false;
   const q = c.gps || {}, b = $('gpsB'); set('gpsS', q.on == null ? 'GPS : état inconnu' : q.on ? 'GPS activé' : 'GPS coupé'); $('gpsS').className = q.on === false ? 'cut' : '';
@@ -158,9 +158,9 @@ function texts2() {
   if ($('modes').k !== key) {
     $('modes').k = key; const nm = k => (m.list.find(x => x.key === k) || {name: k}).name;
     $('modes').innerHTML = m ? m.list.map(x => { const a = x.key === m.active, q = x.key === m.asked; return `<button data-k="${x.key}" class="${a ? 'act' : q ? 'ask' : x.ok ? '' : 'no'}" ${replay || !x.ok || a && !m.asked && !stop ? 'disabled' : ''} aria-pressed="${a}" title="${a ? 'Mode actif' : q ? 'Demandé' : x.ok ? '' : 'Indisponible'}">${x.name}</button>`; }).join('') : '';
-    set('modeNote', !m ? 'Contrôleur arrêté.' : (m.active ? '' : 'Réglage actif hors des profils connus. ') + (stop && !replay ? 'Voiture arrêtée par sécurité : rétablis le GPS, puis clique sur un mode pour repartir.' : m.err ? 'Refusé : ' + m.err + '.' : m.asked ? nm(m.asked) + ' demandé, actif au passage de la ligne.' : replay ? '' : m.can ? 'Un changement prend effet au passage de la ligne.' : 'Choix pas encore disponible dans le jumeau.'));
+    set('modeNote', !m ? 'Contrôleur arrêté.' : (m.active ? '' : 'Réglage actif hors des profils connus. ') + (stop && !replay ? 'Voiture arrêtée par sécurité : rétablis le GPS, puis clique sur un mode pour repartir.' : m.err ? 'Refusé : ' + m.err + '.' : m.asked ? nm(m.asked) + ' demandé, actif au passage de la ligne.' : replay ? '' : m.can && m.active === 'mpc_hybrid' ? "Hybride : MPC robuste, vitesse adaptée à l'adhérence estimée en roulant." : m.can ? 'Un changement prend effet au passage de la ligne.' : 'Choix pas encore disponible dans le jumeau.'));
   }
-  $('drive').innerHTML = c.type ? `<dt>Position utilisée</dt><dd>${c.source === 'ekf' ? 'estimée (EKF)' : 'exacte (simulateur)'}</dd>${c.margin ? `<dt>Adhérence utilisée (MPC)</dt><dd>${nf(c.margin * 100)} %</dd>` : ''}` : '';
+  $('drive').innerHTML = c.type ? `<dt>Position utilisée</dt><dd>${c.source === 'ekf' ? 'estimée (EKF)' : 'exacte (simulateur)'}</dd>${c.margin && c.type === 'mpc' ? `<dt>Adhérence utilisée (MPC)</dt><dd>${nf(c.margin * 100)} %</dd>` : ''}${c.grip != null ? `<dt>Adhérence estimée</dt><dd>${nf(c.grip * 100, 1)} % du modèle</dd>` : ''}` : '';
   set('predNote', c.type === 'policy' ? "L'IA pilote. Le MPC, un algorithme de commande et non une IA, montre ce qu'il ferait." : "Le MPC est un algorithme de commande, pas une IA. L'IA montre ce qu'elle ferait à sa place.");
 }
 

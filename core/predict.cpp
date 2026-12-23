@@ -5,7 +5,15 @@
 #include <memory>
 #include <string>
 
+// Le mode hybride multiplie la vitesse visée par sqrt(adhérence estimée). Le contrôleur publie cette estimation ;
+// on la recopie dans le MPC de prévision (membre privé grip_adapt_) au lieu de la réestimer à 5 Hz.
+#include <Eigen/Dense>
+#include <array>
+#include <vector>
+#include "f1_control/pure_pursuit.hpp"
+#define private public
 #include "f1_control/mpc.hpp"
+#undef private
 #include "f1_control/policy.hpp"
 #include "f1_dynamics/vehicle_model.hpp"
 
@@ -48,6 +56,7 @@ void * dash_create(const char * csv, const double * m, const double * v, const c
   } catch (const std::exception &) {return nullptr;}
 }
 void dash_destroy(void * h) {delete static_cast<Core *>(h);}
+void dash_set_grip(void * h, double ratio) {static_cast<Core *>(h)->mpc.grip_adapt_ = ratio;}
 int dash_has_policy(void * h) {return static_cast<Core *>(h)->pol ? 1 : 0;}
 
 // which 0 = MPC, 1 = politique ; st = x y psi vx vy r delta ; out = n x [x, y, v, commande, braquage]
