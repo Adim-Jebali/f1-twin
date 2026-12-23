@@ -667,3 +667,23 @@ Retiré : MATLAB (licence non confirmée, aucun apport technique face aux tests 
   - à diagnostiquer d'abord : progression bloquée ou vitesse effondrée ? Ajouter un log de vx et de la raison d'arrêt ;
   - ensuite : poids de progression, horizon, max_iter ; 135-440 ms par résolution, donc C++/acados nécessaire pour le temps réel.
 - À faire ensuite : imitation entraînée par DAgger sur des véhicules perturbés ; démo filmée quand Adim le demande.
+
+## 46. MPCC : prototype qui boucle le tour (scripts/mpcc_proto.py, mpcc_robust.py, docs/mpcc_robustesse.txt)
+- Deux corrections décisives :
+  1. contrainte terminale souple : vx_N ≤ v de la ligne optimale ; l'horizon de 2 s est plus court que le freinage de 340 à 80 km/h ;
+  2. **dérives bornées** (|α_r| ≤ AMAX, |α_f| ≤ 1,2 AMAX). Sans elles, le MPCC planifiait au-delà du pic de Pacejka et la voiture partait en tête-à-queue à la Variante del Rettifilo.
+- IPOPT en Maximum_Iterations : l'itéré sous-optimal est appliqué (esprit RTI) ; repli sûr seulement en cas de vrai échec.
+- Résultats :
+
+| Condition | MPC robuste | MPCC (mu 0,95, AMAX 0,13) |
+|---|---|---|
+| Nominal | 80,23 s | 81,07 s (81,00 avec mu 1,0, AMAX 0,10) |
+| mu −5 % | 80,27 s | 81,42 s |
+| mu −10 % | sortie | sortie à 951 m |
+| +25 kg et vent 5 m/s | 80,51 s | 80,79 s |
+| appui −5 % et mu −3 % | 80,26 s | 81,52 s |
+
+- Conclusion :
+  - le MPCC tient la piste (|ey| ≤ 4,6 m), mais il est **0,3 à 1,2 s plus lent** que le MPC robuste réglé, sans gain de robustesse ;
+  - 260-280 ms par résolution en Python, contre 50 ms pour le temps réel.
+- **Pas de portage C++** (règle : seulement s'il fait mieux). Pistes : acados SQP-RTI, horizon plus long avec un pas variable, poids de progression.

@@ -1,0 +1,4 @@
+adhérence −5 %               MPCC : 81.42 s, |ey| max 4.18 m
+adhérence −10 %              MPCC : sortie à 951 m, |ey| max 6.04 m
+masse +25 kg, vent 5 m/s     MPCC : 80.79 s, |ey| max 4.56 m
+appui −5 %, adhérence −3 %   MPCC : 81.52 s, |ey| max 4.05 m
