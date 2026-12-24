@@ -37,7 +37,8 @@ from sensor_msgs.msg import Image, PointCloud2
 from std_msgs.msg import Float64, Float64MultiArray, String
 
 HERE = Path(__file__).resolve().parent
-WS = Path(os.environ.get("F1_WS", Path.home() / "f1_twin_ws"))
+_PARENT = HERE.parent  # racine du dépôt : utilisée si elle est compilée
+WS = Path(os.environ.get("F1_WS") or (_PARENT if (_PARENT / "install/setup.bash").exists() else Path.home() / "f1_twin_ws"))
 REC = HERE / "enregistrements"
 VER_LAP = 78.792
 VER_SECTORS = [26.262, 26.483, 26.047]

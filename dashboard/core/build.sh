@@ -2,7 +2,8 @@
 # Compile la bibliothèque de prévision dans ce dossier. Ne modifie rien dans l'espace de travail ROS.
 set -e
 cd "$(dirname "$0")"
-WS=${F1_WS:-$HOME/f1_twin_ws}; S=$WS/src; O=$WS/third_party/onnxruntime-linux-x64-1.20.1
+if [ -z "$F1_WS" ]; then [ -f ../../install/setup.bash ] && F1_WS=$(cd ../.. && pwd) || F1_WS=$HOME/f1_twin_ws; fi
+WS=$F1_WS; S=$WS/src; O=$WS/third_party/onnxruntime-linux-x64-1.20.1
 SRC="predict.cpp $S/f1_control/src/mpc.cpp $S/f1_control/src/pure_pursuit.cpp $S/f1_control/src/policy.cpp $S/f1_dynamics/src/vehicle_model.cpp"
 new=1
 if [ -f libf1_dash.so ]; then

@@ -3,11 +3,13 @@
 # Usage : essais/jumeau_isole.sh start [options du simulateur, ex. -p tyre.mu:=2.61] | stop
 # Puis : F1_DOMAIN=77 ROS_DOMAIN_ID=77 python3 server.py --port 5181
 export ROS_DOMAIN_ID=77
-D=${TMPDIR:-/tmp}/f1_iso; I=$HOME/f1_twin_ws/install
+R=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)   # racine du dépôt
+[ -n "$F1_WS" ] || { [ -f "$R/install/setup.bash" ] && F1_WS=$R || F1_WS=$HOME/f1_twin_ws; }
+D=${TMPDIR:-/tmp}/f1_iso; I=$F1_WS/install
 if [ "$1" = stop ]; then [ -f "$D/pids" ] && kill $(cat "$D/pids") 2>/dev/null; rm -f "$D/pids"; exit 0; fi
 [ -f "$D/pids" ] && { echo "déjà lancé (stop d'abord)"; exit 1; }
 shift; mkdir -p "$D"; source /opt/ros/humble/setup.bash; source "$I/setup.bash"
-CSV=$HOME/f1_twin_ws/src/f1_track/data/monza.csv
+CSV=$F1_WS/src/f1_track/data/monza.csv
 read X Y P < <(awk -F, 'NR==2{x=$2;y=$3} NR==3{printf "%.6f %.6f %.6f\n",x,y,atan2($3-y,$2-x)}' "$CSV")
 # liens aux noms neutres : un « pkill -f controller_node » visant le jumeau principal n'arrête pas celui-ci
 run() { local log=$1 exe=$2; shift 2; ln -sf "$exe" "$D/essai_${log%.log}"; setsid "$D/essai_${log%.log}" "$@" > "$D/$log" 2>&1 < /dev/null & echo $! >> "$D/pids"; }

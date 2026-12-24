@@ -57,7 +57,7 @@ Le détail de chaque étape, avec les échecs et leurs causes, est dans [HANDOFF
 Ubuntu 22.04, ROS 2 Humble, Unity 6000.3 LTS, GPU NVIDIA (4 Go suffisent).
 
 ```bash
-cd ~/f1_twin_ws
+cd f1-twin        # racine du dépôt cloné
 python3 -m venv .venv && .venv/bin/pip install -r constraints.txt   # casadi, optuna, torch, onnxruntime…
 # ONNX Runtime C++ (inférence RL et vision)
 mkdir -p third_party && curl -L https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-linux-x64-1.20.1.tgz | tar xz -C third_party
@@ -102,6 +102,12 @@ ros2 run f1_localization lidar_localizer_node --ros-args --params-file install/f
 ros2 run f1_perception segmentation_node --ros-args --params-file install/f1_perception/share/f1_perception/config/segmentation.yaml
 rviz2 -d install/f1_bringup/share/f1_bringup/rviz/lidar_map.rviz
 ```
+
+## Dashboard web
+
+`./dashboard/lancer.sh` ouvre http://localhost:5180 : position, prévisions du contrôleur, nuage de points, GPS et mode de conduite. Détails dans [dashboard/README.md](dashboard/README.md).
+
+![Dashboard](dashboard/apercu.jpg)
 
 ## Reproduire les résultats hors ligne
 

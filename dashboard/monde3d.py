@@ -11,7 +11,9 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 VERSION = 2
-SCENE = Path.home() / "f1_twin_ws/unity/F1Twin/Assets/StreamingAssets"
+_REL = "unity/F1Twin/Assets/StreamingAssets"
+_PARENT = Path(__file__).resolve().parent.parent  # racine du dépôt
+SCENE = _PARENT / _REL if (_PARENT / _REL).exists() else Path.home() / "f1_twin_ws" / _REL
 OUT = Path(__file__).parent / "enregistrements/monde3d.bin"
 SOURCES = [SCENE / "monza.csv", SCENE / "monza_osm.txt", SCENE / "raceline.csv"]
 TILE = 128

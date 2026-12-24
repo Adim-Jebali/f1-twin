@@ -3,10 +3,11 @@
 Suivi local du jumeau F1 (ROS 2) dans le navigateur : http://localhost:5180
 
 ```bash
-~/Bureau/f1_dashboard/lancer.sh
+./dashboard/lancer.sh        # depuis la racine du dépôt
 ```
 
 - Le dashboard trouve seul le domaine ROS du jumeau et se rebranche quand il redémarre. Accessible depuis ce PC seulement.
+- Espace de travail ROS utilisé : `F1_WS` si la variable est définie, sinon la racine du dépôt si elle est compilée (`install/`), sinon `~/f1_twin_ws`.
 - Sans jumeau, « Rejouer le dernier tour » relit le dernier tour chronométré (`enregistrements/`).
 - Il ne commande pas la voiture. Il écrit seulement sur clic : GPS (`use_gnss` de `/ekf_localization`) et mode de conduite.
 
