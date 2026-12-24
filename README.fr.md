@@ -147,7 +147,8 @@ LINE=src/f1_track/data/raceline_mintime_speedfit96.csv PARAMS=src/f1_dynamics/co
 
 ## Données et licences
 
-- Code du projet : licence pas encore choisie. `src/ros_tcp_endpoint` : Unity Technologies, Apache-2.0.
+- Code du projet : [licence MIT](LICENSE). Les contenus de tiers gardent leurs conditions : voir [THIRD_PARTY.md](THIRD_PARTY.md).
+- `src/ros_tcp_endpoint` : Unity Technologies, Apache-2.0.
 - Ligne médiane : [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database), LGPL-3.0.
 - Télémétrie : [OpenF1](https://openf1.org).
 - Carte : © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL.

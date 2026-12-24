@@ -3,7 +3,7 @@
   <name>f1_track</name>
   <version>0.1.0</version>
   <description>Piste de Monza : chargement, projection de Frenet, serveur de piste</description>
-  <maintainer email="adim@todo.invalid">Adim</maintainer>
+  <maintainer email="337344162+Adim-Jebali@users.noreply.github.com">Adim</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>ament_index_cpp</depend>

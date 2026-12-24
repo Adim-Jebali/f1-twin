@@ -10,6 +10,7 @@ chasing Max Verstappen's 2025 pole lap: <b>1:18.792</b>.
 <img alt="C++17" src="https://img.shields.io/badge/C++-17-00599C?logo=cplusplus">
 <img alt="Python 3.10" src="https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white">
 <img alt="Unity 6" src="https://img.shields.io/badge/Unity-6000.3-000000?logo=unity">
+<img alt="MIT licence" src="https://img.shields.io/badge/Licence-MIT-green">
 </p>
 
 <p align="center">
@@ -144,6 +145,6 @@ This runs the car without the 3D view. For Unity, LiDAR, vision and the dashboar
 
 Telemetry: [OpenF1](https://openf1.org). Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Track centreline: [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database), LGPL-3.0. Textures: [ambientCG](https://ambientcg.com), CC0. `src/ros_tcp_endpoint`: Unity Technologies, Apache-2.0.
 
-No licence has been chosen yet for the project's own code.
+The project's own code is under the [MIT licence](LICENSE). Third-party content keeps its own terms: see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Independent student project, not affiliated with Formula 1 or any team. The car is a generic model.

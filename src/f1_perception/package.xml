@@ -3,8 +3,8 @@
   <name>f1_perception</name>
   <version>0.1.0</version>
   <description>Perception caméra (segmentation U-Net MobileNetV3, ONNX Runtime C++) pour le jumeau F1</description>
-  <maintainer email="adim@users.noreply.local">Adim</maintainer>
-  <license>Apache-2.0</license>
+  <maintainer email="337344162+Adim-Jebali@users.noreply.github.com">Adim</maintainer>
+  <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>

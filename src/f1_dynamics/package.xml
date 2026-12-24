@@ -3,7 +3,7 @@
   <name>f1_dynamics</name>
   <version>0.1.0</version>
   <description>Modèle dynamique F1 (bicyclette, Pacejka, aéro) et nœud de simulation</description>
-  <maintainer email="adim@todo.invalid">Adim</maintainer>
+  <maintainer email="337344162+Adim-Jebali@users.noreply.github.com">Adim</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>rclcpp</depend>

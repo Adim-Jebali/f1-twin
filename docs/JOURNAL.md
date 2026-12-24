@@ -1,4 +1,4 @@
-# Passation : digital twin F1 autonome à Monza (ROS 2)
+# Journal de développement : jumeau numérique F1 à Monza
 
 Commencé le 21/12/2026.
 
@@ -12,7 +12,6 @@ Commencé le 21/12/2026.
 | CPU / RAM | 16 threads, 7,6 Go RAM + 3,8 Go swap |
 | Disque | ~42 Go libres sur `/` avant CARLA (~20 Go après) |
 | Python | 3.10.12 système |
-| sudo | **mot de passe requis** : pas d'`apt` sans Adim. Installer en `pip3 install --user`. |
 
 Règle impérative : **numpy doit rester en 1.24.4** (compatibilité ROS Humble). Toujours installer avec
 `pip3 install --user -c ~/f1_twin_ws/constraints.txt <paquets>`.
@@ -268,11 +267,6 @@ Reste à faire : cloner ROS-TCP-Endpoint (branche main-ros2) dans `src/` (bloqu�
 - Interprétation : µ = 2,29 avait été calibré avec le QSS, qui surestime les chicanes. Avec le modèle transitoire, ce µ est trop élevé dans les virages rapides.
 - **Prochaine étape :** recalibrer (µ, ClA, freins) avec l'OCP dans la boucle Optuna ; utiliser ds 6 puis affiner, avec initialisation par la solution précédente.
 - Ensuite : brancher raceline_mintime.csv (contrôleur + Unity), ajouter l'ERS dans l'OCP, puis le MPCC.
-
-## Réglages écran modifiés le 22/12 (réversible)
-- idle-dim : true -> false ; screensaver idle-activation-enabled : true -> false
-- idle-delay était déjà 0 (jamais), veille auto 'nothing'. Inhibiteur systemd 'F1 twin' 12 h.
-- Restaurer : gsettings set org.gnome.settings-daemon.plugins.power idle-dim true ; gsettings set org.gnome.desktop.screensaver idle-activation-enabled true
 
 ## 14. Capteurs proprioceptifs + EKF (22/12, nuit)
 - `f1_sensors/proprio_sensors_node` (C++) :
