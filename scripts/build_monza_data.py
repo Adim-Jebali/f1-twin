@@ -97,7 +97,7 @@ def register(track_xy, gps_xy, iters=60):
 
 def main():
     DATA.mkdir(exist_ok=True)
-    tum = np.loadtxt(DATA / "Monza.csv", delimiter=",", comments="#")
+    tum = np.loadtxt(DATA / "monza_tum.csv", delimiter=",", comments="#")
     try:
         tel, laptime = load_lap()
     except Exception as e:  # FastF1 exige désormais un compte F1 (F1_USERNAME / F1_PASSWORD)

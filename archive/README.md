@@ -1,4 +1,4 @@
-# Archive : essais abandonnés ou rejetés (gardés pour la traçabilité, voir HANDOFF.md)
+# Archive : essais abandonnés ou rejetés (gardés pour la traçabilité, voir ../docs/JOURNAL.md)
 
 - `carla/` : passerelle et piste OpenDRIVE de la première version sous CARLA, remplacée par Unity.
 - `sac/` : apprentissage par renforcement SAC initialisé par le clone du MPC. Stable, mais sans gain (82,2-82,7 s contre 82,2 s pour le MPC de l'époque).

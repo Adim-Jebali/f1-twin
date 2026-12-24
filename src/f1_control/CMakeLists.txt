@@ -38,17 +38,19 @@ add_library(f1_gym SHARED src/f1_gym.cpp)
 target_link_libraries(f1_gym pure_pursuit f1_dynamics::vehicle_model)
 
 # Inférence de la politique RL (optionnelle) : ONNX Runtime C++ précompilé dans third_party/
-set(ORT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/onnxruntime-linux-x64-1.20.1" CACHE PATH "ONNX Runtime")
+get_filename_component(WS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+set(ORT_ROOT "${WS_ROOT}/third_party/onnxruntime-linux-x64-1.20.1" CACHE PATH "ONNX Runtime")
 if(EXISTS "${ORT_ROOT}/include/onnxruntime_cxx_api.h")
   add_library(policy SHARED src/policy.cpp)
   target_include_directories(policy PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include> ${ORT_ROOT}/include)
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>
+    $<BUILD_INTERFACE:${ORT_ROOT}/include>)
   target_link_libraries(policy pure_pursuit ${ORT_ROOT}/lib/libonnxruntime.so)
   set_target_properties(policy PROPERTIES INSTALL_RPATH "${ORT_ROOT}/lib" BUILD_RPATH "${ORT_ROOT}/lib")
   target_compile_definitions(controller_component PRIVATE F1_HAS_POLICY=1)
   target_link_libraries(controller_component policy)
   set_target_properties(controller_component PROPERTIES INSTALL_RPATH "${ORT_ROOT}/lib" BUILD_RPATH "${ORT_ROOT}/lib")
-  install(TARGETS policy ARCHIVE DESTINATION lib LIBRARY DESTINATION lib)
+  install(TARGETS policy EXPORT export_${PROJECT_NAME} ARCHIVE DESTINATION lib LIBRARY DESTINATION lib)
   message(STATUS "ONNX Runtime trouvé : contrôleur 'policy' disponible")
 endif()
 
