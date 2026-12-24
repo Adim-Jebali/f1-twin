@@ -109,6 +109,13 @@ rviz2 -d install/f1_bringup/share/f1_bringup/rviz/lidar_map.rviz
 
 ![Dashboard](dashboard/apercu.jpg)
 
+## Cartes LiDAR
+
+- `data/monza_lidar_map.pcd` : carte utilisée par la localisation (1,5 M points).
+- `data/monza_lidar_map_v1.pcd` : version précédente.
+
+Les fichiers `src/f1_mapping/config/lidar_mapper.yaml` et `src/f1_localization/config/lidar_localizer.yaml` pointent vers `/home/adim/f1_twin_ws/data/` : adaptez ce chemin sur une autre machine.
+
 ## Reproduire les résultats hors ligne
 
 ```bash
