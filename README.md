@@ -6,6 +6,7 @@ chasing Max Verstappen's 2025 pole lap: <b>1:18.792</b>.
 </p>
 
 <p align="center">
+<a href="https://github.com/Adim-Jebali/f1-twin/actions/workflows/ci.yml"><img alt="Build and tests" src="https://github.com/Adim-Jebali/f1-twin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 <img alt="ROS 2 Humble" src="https://img.shields.io/badge/ROS_2-Humble-22314E?logo=ros">
 <img alt="C++17" src="https://img.shields.io/badge/C++-17-00599C?logo=cplusplus">
 <img alt="Python 3.10" src="https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white">
