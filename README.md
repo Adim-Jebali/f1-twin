@@ -82,7 +82,7 @@ Methods, sources and negative results are in [docs/RESULTS.md](docs/RESULTS.md).
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Unity["Unity 6"]
     W["Monza in 3D"] --> L["LiDAR 32 x 1024"]
     W --> C["RGB camera"]
